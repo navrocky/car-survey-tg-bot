@@ -1,0 +1,84 @@
+package telegram
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class TgResponse<T>(
+    val ok: Boolean,
+    val result: T? = null,
+    val description: String? = null,
+)
+
+@Serializable
+data class TgUpdate(
+    @SerialName("update_id") val updateId: Long,
+    val message: TgMessage? = null,
+    @SerialName("callback_query") val callbackQuery: TgCallbackQuery? = null,
+)
+
+@Serializable
+data class TgMessage(
+    @SerialName("message_id") val messageId: Int,
+    val from: TgUser? = null,
+    val chat: TgChat,
+    val text: String? = null,
+    @SerialName("new_chat_members") val newChatMembers: List<TgUser>? = null,
+)
+
+@Serializable
+data class TgChat(
+    val id: Long,
+    val type: String,
+    val title: String? = null,
+    val username: String? = null,
+)
+
+@Serializable
+data class TgUser(
+    val id: Long,
+    @SerialName("is_bot") val isBot: Boolean = false,
+    @SerialName("first_name") val firstName: String,
+    @SerialName("last_name") val lastName: String? = null,
+    val username: String? = null,
+) {
+    val displayName: String get() = listOfNotNull(firstName, lastName).joinToString(" ")
+    val mention: String get() = if (username != null) "@$username" else displayName
+}
+
+@Serializable
+data class TgCallbackQuery(
+    val id: String,
+    val from: TgUser,
+    val message: TgMessage? = null,
+    val data: String? = null,
+)
+
+@Serializable
+data class InlineKeyboard(
+    @SerialName("inline_keyboard") val rows: List<List<InlineButton>>,
+)
+
+@Serializable
+data class InlineButton(
+    val text: String,
+    @SerialName("callback_data") val callbackData: String? = null,
+    val url: String? = null,
+)
+
+@Serializable
+data class TgChatMember(
+    val user: TgUser,
+    val status: String,
+) {
+    val isAdmin: Boolean get() = status == "administrator" || status == "creator"
+}
+
+fun TgMessage.isPrivate() = chat.type == "private"
+fun TgMessage.isGroup() = chat.type == "group" || chat.type == "supergroup"
+fun TgMessage.commandName(): String? =
+    text?.takeIf { it.startsWith("/") }
+        ?.removePrefix("/")
+        ?.substringBefore("@")
+        ?.substringBefore(" ")
+        ?.lowercase()

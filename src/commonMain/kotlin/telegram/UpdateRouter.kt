@@ -1,0 +1,110 @@
+package telegram
+
+import bot.BotContext
+import bot.BotStep
+
+class UpdateRouter(private val ctx: BotContext) {
+
+    suspend fun handle(update: TgUpdate) {
+        val msg = update.message
+        val cb  = update.callbackQuery
+        when {
+            cb  != null              -> handleCallback(cb)
+            msg != null && msg.isGroup()   -> handleGroupMessage(msg)
+            msg != null && msg.isPrivate() -> handlePrivateMessage(msg)
+        }
+    }
+
+    // Группа: только /setup, /checkin, /stats + приветствие при добавлении бота
+    private suspend fun handleGroupMessage(msg: TgMessage) {
+        msg.newChatMembers?.let { members ->
+            if (members.any { it.id == ctx.botId }) {
+                ctx.setup.handleBotAdded(msg)
+                return
+            }
+        }
+        val cmd = msg.commandName() ?: return
+        when (cmd) {
+            "setup"   -> ctx.setup.handleSetup(msg)
+            "checkin" -> ctx.checkin.handleCheckin(msg)
+            "stats"   -> ctx.stats.handleStats(msg)
+        }
+    }
+
+    // Личка: команды + state-based текст
+    private suspend fun handlePrivateMessage(msg: TgMessage) {
+        val cmd = msg.commandName()
+        if (cmd != null) {
+            when (cmd) {
+                "start" -> ctx.survey.handleStart(msg)
+                "me"    -> ctx.profile.handleMe(msg)
+                "stats" -> ctx.stats.handleStats(msg)
+                "admin" -> ctx.admin.handleAdmin(msg)
+            }
+        } else {
+            ctx.survey.handleText(msg)
+        }
+    }
+
+    // Callbacks: обрабатываются независимо от типа чата
+    private suspend fun handleCallback(cb: TgCallbackQuery) {
+        val data = cb.data ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
+        val parts = data.split(":")
+        val action = parts[0]
+
+        fun long(i: Int) = parts.getOrNull(i)?.toLongOrNull() ?: 0L
+        fun long2(i: Int) = parts.getOrNull(i)?.toLongOrNull() ?: 0L
+
+        when (action) {
+            // Survey / регистрация
+            "mod"            -> ctx.survey.onModSelected(cb, long(1))
+            "mod_other"      -> ctx.survey.onModOther(cb)
+            "city"           -> {
+                val step = ctx.state.get(cb.from.id)
+                when (step) {
+                    is BotStep.EditCity -> ctx.profile.onEditCitySelected(cb, long(1))
+                    else                -> ctx.survey.onCitySelected(cb, long(1))
+                }
+            }
+            "city_manual"    -> ctx.survey.onCityManual(cb)
+            "city_save"      -> ctx.survey.onSaveCityText(cb)
+
+            // Profile — mod selection might be in edit mode
+            "edit_mod"       -> ctx.profile.onEditMod(cb, long(1))
+            "edit_city"      -> ctx.profile.onEditCity(cb, long(1))
+            "rm_car"         -> ctx.profile.onRemoveCar(cb, long(1))
+            "rm_car_ok"      -> ctx.profile.onRemoveCarConfirm(cb, long(1))
+            "rm_car_cancel"  -> ctx.profile.onRemoveCarCancel(cb, long(1))
+            "me"             -> ctx.profile.handleMeForUser(cb.from.id, cb.id)
+
+            // Setup
+            "model_select"   -> ctx.setup.onModelSelected(cb, long(1), long(2))
+            "model_new"      -> ctx.setup.onNewModel(cb, long(1))
+
+            // Admin
+            "admin_chat"      -> ctx.admin.onChatSelected(cb, long(1))
+            "rollcall"        -> ctx.admin.onRollCall(cb, long(1))
+            "rollcall_restart"-> ctx.admin.onRollCallRestart(cb, long(1))
+            "endrollcall"     -> ctx.admin.onEndRollCall(cb, long(1))
+            "mods_menu"       -> ctx.admin.onModsMenu(cb, long(1))
+            "mod_add"         -> ctx.admin.onModAdd(cb, long(1))
+            "mod_del_list"    -> ctx.admin.onModDelList(cb, long(1))
+            "mod_del"         -> ctx.admin.onModDel(cb, long(1), long(2))
+
+            // Stats
+            "stats_model"     -> ctx.stats.onModelSelected(cb, long(1))
+            "stats_cities"    -> ctx.stats.onFullCities(cb, long(1))
+            "stats_inline"    -> {
+                val owners = ctx.ownerRepo.findAllByUser(cb.from.id)
+                if (owners.size == 1) ctx.stats.onModelSelected(cb, owners.first().carModelId)
+                else ctx.tg.answerCallbackQuery(cb.id, "Используй /stats")
+            }
+            "stats_admin"     -> {
+                val chat = ctx.chatRepo.findById(long(1)) ?: return
+                ctx.stats.onModelSelected(cb, chat.carModelId)
+            }
+
+            else -> ctx.tg.answerCallbackQuery(cb.id)
+        }
+    }
+}

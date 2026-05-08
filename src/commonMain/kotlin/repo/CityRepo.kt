@@ -1,0 +1,63 @@
+package repo
+
+import io.github.smyrgeorge.sqlx4k.Driver
+import io.github.smyrgeorge.sqlx4k.ResultSet
+import io.github.smyrgeorge.sqlx4k.RowMapper
+import io.github.smyrgeorge.sqlx4k.Statement
+import io.github.smyrgeorge.sqlx4k.ValueEncoderRegistry
+import io.github.smyrgeorge.sqlx4k.impl.extensions.asLong
+import io.github.smyrgeorge.sqlx4k.impl.extensions.asString
+
+class CityRepo(private val db: Driver) {
+
+    private object Mapper : RowMapper<City> {
+        override fun map(row: ResultSet.Row, converters: ValueEncoderRegistry) = City(
+            id = row.get("id").asLong(),
+            name = row.get("name").asString(),
+        )
+    }
+
+    suspend fun search(prefix: String, limit: Int = 5): List<City> =
+        db.fetchAll(
+            Statement.create(
+                "SELECT id, name FROM cities WHERE name LIKE :prefix ORDER BY name LIMIT :lim"
+            ).bind("prefix", "$prefix%").bind("lim", limit),
+            Mapper,
+        ).getOrThrow()
+
+    suspend fun topByModel(carModelId: Long, limit: Int = 3): List<City> =
+        db.fetchAll(
+            Statement.create(
+                """SELECT c.id, c.name FROM cities c
+                   JOIN owners o ON o.city_id = c.id
+                   WHERE o.car_model_id = :mid
+                   GROUP BY c.id, c.name
+                   ORDER BY COUNT(*) DESC
+                   LIMIT :lim"""
+            ).bind("mid", carModelId).bind("lim", limit),
+            Mapper,
+        ).getOrThrow()
+
+    suspend fun findByName(name: String): City? =
+        db.fetchAll(
+            Statement.create("SELECT id, name FROM cities WHERE name = :name").bind("name", name),
+            Mapper,
+        ).getOrThrow().firstOrNull()
+
+    suspend fun findById(id: Long): City? =
+        db.fetchAll(
+            Statement.create("SELECT id, name FROM cities WHERE id = :id").bind("id", id),
+            Mapper,
+        ).getOrThrow().firstOrNull()
+
+    suspend fun upsert(name: String): Long {
+        val existing = findByName(name)
+        if (existing != null) return existing.id
+        return db.fetchAll(
+            Statement.create("INSERT INTO cities (name) VALUES (:name) RETURNING id").bind("name", name),
+            object : RowMapper<Long> {
+                override fun map(row: ResultSet.Row, converters: ValueEncoderRegistry) = row.get("id").asLong()
+            },
+        ).getOrThrow().first()
+    }
+}

@@ -1,0 +1,229 @@
+package bot.handlers
+
+import bot.BotContext
+import bot.BotStep
+import bot.Keyboards
+import telegram.TgCallbackQuery
+import telegram.TgMessage
+
+class SurveyHandler(private val ctx: BotContext) {
+
+    // /start в личке — разбираем deep-link payload
+    suspend fun handleStart(msg: TgMessage) {
+        val userId = msg.from?.id ?: return
+        val payload = msg.text?.removePrefix("/start ")?.trim()
+
+        when {
+            payload.isNullOrEmpty() || payload == "/start" -> sendWelcome(msg)
+            payload.startsWith("checkin_") -> {
+                // checkin_<chatId>_<senderId>
+                val parts = payload.split("_")
+                if (parts.size < 2) { sendWelcome(msg); return }
+                val chatId = parts[1].toLongOrNull() ?: run { sendWelcome(msg); return }
+                // parts[2] = senderId — игнорируем, регистрируем того, кто нажал
+                startCheckinFlow(msg, chatId)
+            }
+            payload.startsWith("setup_") -> {
+                val chatId = payload.removePrefix("setup_").toLongOrNull() ?: run { sendWelcome(msg); return }
+                ctx.setup.handleSetupStart(msg, chatId)
+            }
+            else -> sendWelcome(msg)
+        }
+    }
+
+    private suspend fun sendWelcome(msg: TgMessage) {
+        ctx.tg.sendMessage(
+            chatId = msg.from!!.id,
+            text = """Привет! Я бот для переклички владельцев авто 🚗
+Чтобы зарегистрироваться, перейди в чат своего авто-клуба и введи /checkin.""",
+        )
+    }
+
+    private suspend fun startCheckinFlow(msg: TgMessage, chatId: Long) {
+        val userId = msg.from?.id ?: return
+        val chat = ctx.chatRepo.findById(chatId)
+        if (chat == null) {
+            ctx.tg.sendMessage(userId, "⚠️ Чат не настроен. Обратись к администратору группы.")
+            return
+        }
+        val model = ctx.carModelRepo.findById(chat.carModelId)
+        val modelName = model?.name ?: "автомобиль"
+
+        // Если уже зарегистрирован — показываем текущие данные
+        val existing = ctx.ownerRepo.findByUserAndModel(userId, chat.carModelId)
+        if (existing != null) {
+            val mod = existing.modificationId?.let { ctx.modRepo.findById(it) }
+            val city = existing.cityId?.let { ctx.cityRepo.findById(it) }
+            ctx.tg.sendMessage(
+                chatId = userId,
+                text = "✅ Ты уже зарегистрирован как владелец <b>$modelName</b>.\n" +
+                    "Комплектация: <b>${mod?.name ?: "не указана"}</b>\n" +
+                    "Город: <b>${city?.name ?: "не указан"}</b>",
+                markup = Keyboards.ownerActions(existing.id),
+            )
+            return
+        }
+
+        val mods = ctx.modRepo.findByModel(chat.carModelId)
+        ctx.state.set(userId, BotStep.AwaitModification(chat.carModelId, chatId))
+        ctx.tg.sendMessage(
+            chatId = userId,
+            text = "Привет, ${msg.from.firstName}! 👋 Регистрирую тебя как владельца <b>$modelName</b>.\n\n" +
+                "Шаг 1/2 — Выбери комплектацию:",
+            markup = if (mods.isNotEmpty()) Keyboards.modifications(mods) else telegram.InlineKeyboard(
+                listOf(listOf(telegram.InlineButton("✏️ Ввести вручную", callbackData = "mod_other:0")))
+            ),
+        )
+    }
+
+    // Callback: выбрана комплектация из списка
+    suspend fun onModSelected(cb: TgCallbackQuery, modificationId: Long) {
+        val userId = cb.from.id
+        val step = ctx.state.get(userId)
+        val (carModelId, sourceChatId) = when (step) {
+            is BotStep.AwaitModification -> Pair(step.carModelId, step.sourceChatId)
+            else -> { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела, введи /checkin снова."); return }
+        }
+        val mod = ctx.modRepo.findById(modificationId) ?: return
+        ctx.state.set(userId, BotStep.AwaitCity(carModelId, sourceChatId, modificationId))
+        val topCities = ctx.cityRepo.topByModel(carModelId)
+        ctx.tg.answerCallbackQuery(cb.id)
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = "Шаг 2/2 — Из какого ты города?",
+            markup = if (topCities.isNotEmpty()) Keyboards.topCities(topCities) else telegram.InlineKeyboard(
+                listOf(listOf(telegram.InlineButton("✏️ Ввести город", callbackData = "city_manual:0")))
+            ),
+        )
+    }
+
+    // Callback: пользователь выбрал "Другая комплектация" → переходит в текстовый ввод
+    suspend fun onModOther(cb: TgCallbackQuery) {
+        val userId = cb.from.id
+        val step = ctx.state.get(userId) as? BotStep.AwaitModification
+            ?: run { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        // Остаём в шаге AwaitModification, но ждём текстового ввода
+        ctx.tg.answerCallbackQuery(cb.id)
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = "✏️ Введи название комплектации (например: <i>2.0T 4WD Elite</i>):",
+        )
+    }
+
+    // Callback: выбран город из списка
+    suspend fun onCitySelected(cb: TgCallbackQuery, cityId: Long) {
+        val userId = cb.from.id
+        val step = ctx.state.get(userId) as? BotStep.AwaitCity
+            ?: run { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        val city = ctx.cityRepo.findById(cityId) ?: return
+        ctx.tg.answerCallbackQuery(cb.id)
+        completeRegistration(cb.message!!.messageId, userId, step.carModelId, step.sourceChatId, step.modificationId, city.id, city.name)
+    }
+
+    // Callback: пользователь хочет ввести город вручную
+    suspend fun onCityManual(cb: TgCallbackQuery) {
+        val userId = cb.from.id
+        val step = ctx.state.get(userId) as? BotStep.AwaitCity
+            ?: run { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        ctx.state.set(userId, BotStep.AwaitCityText(step.carModelId, step.sourceChatId, step.modificationId))
+        ctx.tg.answerCallbackQuery(cb.id)
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = "✏️ Введи название города (начни писать — я покажу подсказки):",
+        )
+    }
+
+    // Callback: сохранить введённый текст как название города
+    suspend fun onSaveCityText(cb: TgCallbackQuery) {
+        val userId = cb.from.id
+        val step = ctx.state.get(userId) as? BotStep.AwaitCityText
+            ?: run { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        // Данные текущего ввода хранятся в тексте кнопки — берём из последнего сообщения
+        val cityName = cb.message?.text
+            ?.substringAfterLast("«")?.substringBeforeLast("»")
+            ?.trim() ?: return
+        ctx.tg.answerCallbackQuery(cb.id)
+        val cityId = ctx.cityRepo.upsert(cityName)
+        completeRegistration(cb.message.messageId, userId, step.carModelId, step.sourceChatId, step.modificationId, cityId, cityName)
+    }
+
+    // Текстовые сообщения в личке — обработка по текущему шагу
+    suspend fun handleText(msg: TgMessage) {
+        val userId = msg.from?.id ?: return
+        val text = msg.text?.trim() ?: return
+        when (val step = ctx.state.get(userId)) {
+            is BotStep.AwaitModification -> {
+                // Пользователь ввёл название комплектации вручную
+                val modId = ctx.modRepo.insert(step.carModelId, text)
+                ctx.state.set(userId, BotStep.AwaitCity(step.carModelId, step.sourceChatId, modId))
+                val topCities = ctx.cityRepo.topByModel(step.carModelId)
+                ctx.tg.sendMessage(
+                    chatId = userId,
+                    text = "Шаг 2/2 — Из какого ты города?",
+                    markup = if (topCities.isNotEmpty()) Keyboards.topCities(topCities) else telegram.InlineKeyboard(
+                        listOf(listOf(telegram.InlineButton("✏️ Ввести город", callbackData = "city_manual:0")))
+                    ),
+                )
+            }
+            is BotStep.AwaitCityText, is BotStep.EditCityText -> {
+                // Автокомплит: ищем города по префиксу
+                val matches = ctx.cityRepo.search(text)
+                val keyboard = Keyboards.cities(matches, prefix = if (matches.isEmpty()) text else null)
+                ctx.tg.sendMessage(
+                    chatId = userId,
+                    text = if (matches.isNotEmpty()) "Подходящие города:" else "Город не найден. Сохранить «$text»?",
+                    markup = keyboard,
+                )
+            }
+            is BotStep.AwaitNewCarModel -> {
+                ctx.state.clear(userId)
+                ctx.setup.handleNewCarModelText(msg, step.targetChatId)
+            }
+            is BotStep.AwaitNewModName -> {
+                ctx.state.clear(userId)
+                ctx.admin.handleNewModNameText(msg, step.carModelId, step.targetChatId)
+            }
+            else -> { /* игнорируем */ }
+        }
+    }
+
+    private suspend fun completeRegistration(
+        editMessageId: Int,
+        userId: Long,
+        carModelId: Long,
+        sourceChatId: Long,
+        modificationId: Long,
+        cityId: Long,
+        cityName: String,
+    ) {
+        ctx.state.clear(userId)
+        val model = ctx.carModelRepo.findById(carModelId)
+        val mod = ctx.modRepo.findById(modificationId)
+
+        val ownerId = ctx.ownerRepo.upsert(
+            telegramId = userId,
+            carModelId = carModelId,
+            username = null,
+            displayName = null,
+            modificationId = modificationId,
+            cityId = cityId,
+        )
+
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = editMessageId,
+            text = "✅ Зарегистрирован!\n" +
+                "<b>${model?.name}</b> — ${mod?.name ?: "?"}, $cityName",
+            markup = Keyboards.registered(model?.name ?: ""),
+        )
+
+        // Уведомление в исходную группу
+        ctx.tg.sendMessage(
+            chatId = sourceChatId,
+            text = "🚗 Новый участник зарегистрировался: ${mod?.name ?: "?"}, $cityName",
+        )
+    }
+}
