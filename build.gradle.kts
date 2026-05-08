@@ -9,12 +9,17 @@ repositories {
 
 kotlin {
     linuxX64 {
+        compilations.getByName("main") {
+            cinterops {
+                create("opensslFix")
+            }
+        }
         binaries {
             executable {
                 entryPoint = "main"
                 linkerOpts("--allow-multiple-definition")
 //                if (buildType == org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.DEBUG) {
-                    freeCompilerArgs += "-Xadd-light-debug=enable"
+//                    freeCompilerArgs += "-Xadd-light-debug=enable"
 //                }
             }
         }

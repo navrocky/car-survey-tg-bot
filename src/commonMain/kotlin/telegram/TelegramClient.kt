@@ -2,12 +2,16 @@ package telegram
 
 import io.ktor.client.*
 import io.ktor.client.call.*
+import io.ktor.client.engine.*
 import io.ktor.client.engine.curl.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
-import kotlinx.serialization.json.Json
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toKString
+import kotlinx.serialization.json.*
+import platform.posix.getenv
 
 class TelegramClient(token: String) {
 
@@ -24,6 +28,16 @@ class TelegramClient(token: String) {
         }
         engine {
             sslVerify = true
+            // Use the correct CA bundle path for openSUSE (Ktor's bundled curl looks for
+            // /etc/ssl/certs/ca-certificates.crt which is a Debian path, not present here)
+            caInfo = "/etc/ssl/ca-bundle.pem"
+            // Tell Ktor about the proxy explicitly so it sets CURLOPT_SUPPRESS_CONNECT_HEADERS,
+            // preventing proxy CONNECT response headers from leaking into the actual response headers.
+            @OptIn(ExperimentalForeignApi::class)
+            val httpsProxy = getenv("HTTPS_PROXY")?.toKString() ?: getenv("https_proxy")?.toKString()
+            if (httpsProxy != null) {
+                proxy = ProxyBuilder.http(httpsProxy)
+            }
         }
     }
 
@@ -125,7 +139,20 @@ class TelegramClient(token: String) {
         method: String,
         crossinline params: MutableMap<String, Any>.() -> Unit = {},
     ): T {
-        val body = buildMap<String, Any> { params() }
+        val rawParams = buildMap<String, Any> { params() }
+        val body = buildJsonObject {
+            rawParams.forEach { (key, value) ->
+                when (value) {
+                    is String -> put(key, value)
+                    is Number -> put(key, value)
+                    is Boolean -> put(key, value)
+                    is List<*> -> put(key, buildJsonArray {
+                        value.forEach { add(JsonPrimitive(it?.toString())) }
+                    })
+                    else -> put(key, value.toString())
+                }
+            }
+        }
         val response = http.post("$base/$method") {
             contentType(ContentType.Application.Json)
             setBody(body)

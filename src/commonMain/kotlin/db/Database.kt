@@ -12,9 +12,10 @@ suspend fun createDatabase(config: Config): Driver {
             username = config.dbUsername,
             password = config.dbPassword,
         )
+
         "sqlite" -> SQLite(url = config.dbUrl)
         else -> error("Unknown DB_DRIVER '${config.dbDriver}'. Use 'postgres' or 'sqlite'.")
     }
-    db.migrate(path = "./db/migrations/${config.dbDriver}").getOrThrow()
+    db.migrate(migrationsFor(config.dbDriver)).getOrThrow()
     return db
 }

@@ -1,0 +1,11 @@
+headers =
+---
+
+// Run before any other static constructor (priority 101 = very early) to prevent
+// bundled OpenSSL from loading the system openssl.cnf which may reference engines
+// compiled for a different OpenSSL version (e.g. GOST engine), causing SSL failures.
+#include <stdlib.h>
+__attribute__((constructor(101)))
+static void fix_openssl_conf(void) {
+    setenv("OPENSSL_CONF", "/dev/null", 1);
+}
