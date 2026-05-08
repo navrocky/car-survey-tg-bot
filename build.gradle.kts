@@ -45,6 +45,7 @@ kotlin {
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.sqlx4k.postgres)
                 implementation(libs.sqlx4k.sqlite)
+                implementation(libs.kmp.logger)
             }
         }
     }
