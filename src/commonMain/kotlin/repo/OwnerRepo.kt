@@ -7,7 +7,6 @@ import io.github.smyrgeorge.sqlx4k.Statement
 import io.github.smyrgeorge.sqlx4k.ValueEncoderRegistry
 import io.github.smyrgeorge.sqlx4k.impl.extensions.asLong
 import io.github.smyrgeorge.sqlx4k.impl.extensions.asLongOrNull
-import io.github.smyrgeorge.sqlx4k.impl.extensions.asStringOrNull
 
 class OwnerRepo(private val db: Driver) {
 

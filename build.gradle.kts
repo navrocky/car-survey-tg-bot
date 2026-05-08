@@ -3,11 +3,19 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+repositories {
+    mavenCentral()
+}
+
 kotlin {
     linuxX64 {
         binaries {
             executable {
                 entryPoint = "main"
+                linkerOpts("--allow-multiple-definition")
+//                if (buildType == org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.DEBUG) {
+                    freeCompilerArgs += "-Xadd-light-debug=enable"
+//                }
             }
         }
     }
@@ -15,6 +23,7 @@ kotlin {
         binaries {
             executable {
                 entryPoint = "main"
+                linkerOpts("--allow-multiple-definition")
             }
         }
     }
