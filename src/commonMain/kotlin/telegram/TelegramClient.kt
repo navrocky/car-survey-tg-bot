@@ -8,10 +8,8 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.toKString
 import kotlinx.serialization.json.*
-import platform.posix.getenv
+import util.env
 
 class TelegramClient(token: String) {
 
@@ -28,13 +26,10 @@ class TelegramClient(token: String) {
         }
         engine {
             sslVerify = true
-            // Use the correct CA bundle path for openSUSE (Ktor's bundled curl looks for
-            // /etc/ssl/certs/ca-certificates.crt which is a Debian path, not present here)
-            caInfo = "/etc/ssl/ca-bundle.pem"
+            caInfo = detectCaBundlePath()
             // Tell Ktor about the proxy explicitly so it sets CURLOPT_SUPPRESS_CONNECT_HEADERS,
             // preventing proxy CONNECT response headers from leaking into the actual response headers.
-            @OptIn(ExperimentalForeignApi::class)
-            val httpsProxy = getenv("HTTPS_PROXY")?.toKString() ?: getenv("https_proxy")?.toKString()
+            val httpsProxy = env("HTTPS_PROXY") ?: env("https_proxy")
             if (httpsProxy != null) {
                 proxy = ProxyBuilder.http(httpsProxy)
             }
