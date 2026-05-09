@@ -59,4 +59,20 @@ class CityRepo(private val db: Driver) {
             },
         ).getOrThrow().first()
     }
+
+    suspend fun findAll(): List<City> =
+        db.fetchAll("SELECT id, name FROM cities ORDER BY name", Mapper).getOrThrow()
+
+    suspend fun rename(id: Long, name: String) {
+        db.execute(
+            Statement.create("UPDATE cities SET name = :name WHERE id = :id")
+                .bind("name", name).bind("id", id)
+        ).getOrThrow()
+    }
+
+    suspend fun delete(id: Long) {
+        db.execute(
+            Statement.create("DELETE FROM cities WHERE id = :id").bind("id", id)
+        ).getOrThrow()
+    }
 }

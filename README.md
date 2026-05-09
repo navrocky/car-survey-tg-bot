@@ -33,6 +33,7 @@ BOT_TOKEN=<token> BOT_USERNAME=<username_without_@> \
   DB_URL=postgresql://localhost:5432/botdb \
   DB_USERNAME=botuser \
   DB_PASSWORD=secret \
+  SUPERADMIN_IDS=<your_telegram_id> \
   ./car-survey-tg-bot.kexe
 ```
 
@@ -57,6 +58,19 @@ db/
 | `DB_USERNAME` | no       | —                 | Username (PostgreSQL only)               |
 | `DB_PASSWORD` | no       | —                 | Password (PostgreSQL only)               |
 | `POLL_TIMEOUT`| no       | `30`              | Long polling timeout in seconds          |
+| `MSG_DELETE_DELAY_SEC`| no | `30`           | Delay before auto-deleting group messages (e.g. `/setup`, `/checkin`) if the user doesn't open the private chat |
+| `SUPERADMIN_IDS`| no    | —                 | Comma-separated Telegram user IDs with superadmin rights (e.g. `123456789,987654321`). Superadmins can rename/delete any entity regardless of usage, and manage the global city list. See [how to find your ID](#finding-your-telegram-user-id). |
+| `LOG_LEVEL`   | no       | `INFO`            | Log verbosity: `DEBUG`, `INFO`, `WARN`, `ERROR`. Use `DEBUG` for development, `INFO` or `WARN` for production. |
+
+## Finding Your Telegram User ID
+
+To set yourself as superadmin, you need your numeric Telegram user ID (not username):
+
+1. Open Telegram and start a chat with [@userinfobot](https://t.me/userinfobot)
+2. Send any message — the bot replies with your ID, e.g. `Id: 123456789`
+3. Use that number in `SUPERADMIN_IDS`
+
+Multiple superadmins: `SUPERADMIN_IDS=123456789,987654321`
 
 ## Initial Setup
 

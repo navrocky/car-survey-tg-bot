@@ -10,4 +10,8 @@ data class Config(
     val dbUsername: String   = requireEnv("DB_USERNAME", ""),
     val dbPassword: String   = requireEnv("DB_PASSWORD", ""),
     val pollTimeout: Int     = requireEnv("POLL_TIMEOUT", "30").toInt(),
+    val msgDeleteDelaySec: Long = requireEnv("MSG_DELETE_DELAY_SEC", "30").toLong(),
+    val superadminIds: Set<Long> = requireEnv("SUPERADMIN_IDS", "")
+        .split(",").mapNotNull { it.trim().toLongOrNull() }.toSet(),
+    val logLevel: String = requireEnv("LOG_LEVEL", "INFO"),
 )

@@ -4,15 +4,19 @@ import bot.BotContext
 import dev.shivathapaa.logger.api.LoggerFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.GlobalScope
 import telegram.InlineButton
 import telegram.InlineKeyboard
 import telegram.TgMessage
 
+
 class CheckinHandler(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("CheckinHandler")
 
-    // /checkin в группе: бот отвечает кнопкой с deep-link и удаляет сообщение через 30 сек
+    private data class PendingCheckin(val chatId: Long, val cmdMsgId: Int, val botMsgId: Int)
+
+    private val pendingCheckinMsg = mutableMapOf<Long, PendingCheckin>()
+
+    // /checkin в группе: бот отвечает кнопкой с deep-link и удаляет сообщения через 30 сек
     suspend fun handleCheckin(msg: TgMessage) {
         val chat = ctx.chatRepo.findById(msg.chat.id)
         if (chat == null) {
@@ -28,7 +32,6 @@ class CheckinHandler(private val ctx: BotContext) {
         val senderMention = msg.from.mention
         logger.info { "<c2b9e470> Checkin initiated chat=${msg.chat.id} user=$senderId model=${model?.name}" }
 
-        // payload: checkin_<chatId>_<senderId> — уникален для каждого вызова
         val url = "https://t.me/${ctx.config.botUsername}?start=checkin_${msg.chat.id}_$senderId"
 
         val reply = ctx.tg.sendMessage(
@@ -40,14 +43,22 @@ class CheckinHandler(private val ctx: BotContext) {
             disableNotification = true,
         )
 
-        // Удаляем оба сообщения через 30 секунд, чтобы не засорять чат
-        val checkinMsgId = msg.messageId
-        val replyMsgId = reply.messageId
-        val chatId = msg.chat.id
-        GlobalScope.launch {
-            delay(30_000)
-            runCatching { ctx.tg.deleteMessage(chatId, checkinMsgId) }
-            runCatching { ctx.tg.deleteMessage(chatId, replyMsgId) }
+        val pending = PendingCheckin(msg.chat.id, msg.messageId, reply.messageId)
+        pendingCheckinMsg[senderId] = pending
+        ctx.scope.launch {
+            delay(ctx.config.msgDeleteDelaySec * 1000)
+            pendingCheckinMsg.remove(senderId)?.let { deleteCheckinMessages(it) }
         }
+    }
+
+    suspend fun deleteIfPending(senderId: Long) {
+        pendingCheckinMsg.remove(senderId)?.let { deleteCheckinMessages(it) }
+    }
+
+    private suspend fun deleteCheckinMessages(p: PendingCheckin) {
+        runCatching { ctx.tg.deleteMessage(p.chatId, p.cmdMsgId) }
+            .onFailure { logger.warn(throwable = it) { "<b3e1a920> Failed to delete /checkin cmd msg=${p.cmdMsgId} chat=${p.chatId}" } }
+        runCatching { ctx.tg.deleteMessage(p.chatId, p.botMsgId) }
+            .onFailure { logger.warn(throwable = it) { "<d4f2c031> Failed to delete checkin reply msg=${p.botMsgId} chat=${p.chatId}" } }
     }
 }

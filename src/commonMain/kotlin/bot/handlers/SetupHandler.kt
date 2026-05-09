@@ -4,11 +4,18 @@ import bot.BotContext
 import bot.BotStep
 import bot.Keyboards
 import dev.shivathapaa.logger.api.LoggerFactory
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import telegram.TgCallbackQuery
 import telegram.TgMessage
 
+
 class SetupHandler(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("SetupHandler")
+
+    private data class PendingSetup(val chatId: Long, val cmdMsgId: Int, val botMsgId: Int)
+
+    private val pendingSetupMsg = mutableMapOf<Long, PendingSetup>()
 
     // /setup в группе → отправляем кнопку со ссылкой в личку
     suspend fun handleSetup(msg: TgMessage) {
@@ -16,18 +23,24 @@ class SetupHandler(private val ctx: BotContext) {
         val userId = msg.from?.id ?: return
         logger.info { "<7f0d5b63> Setup initiated chat=$chatId user=$userId" }
         val url = "https://t.me/${ctx.config.botUsername}?start=setup_$chatId"
-        ctx.tg.sendMessage(
+        val sent = ctx.tg.sendMessage(
             chatId = chatId,
             text = "⚙️ Настройка — перейди в личку для привязки модели авто:",
             markup = telegram.InlineKeyboard(
                 listOf(listOf(telegram.InlineButton(text = "⚙️ Открыть настройку", url = url)))
             ),
         )
+        pendingSetupMsg[userId] = PendingSetup(chatId, msg.messageId, sent.messageId)
+        ctx.scope.launch {
+            delay(ctx.config.msgDeleteDelaySec * 1000)
+            pendingSetupMsg.remove(userId)?.let { deleteSetupMessages(it) }
+        }
     }
 
     // /start setup_<chatId> в личке
     suspend fun handleSetupStart(msg: TgMessage, targetChatId: Long) {
         val userId = msg.from?.id ?: return
+        pendingSetupMsg.remove(userId)?.let { deleteSetupMessages(it) }
         val chat = ctx.chatRepo.findById(targetChatId)
         val models = ctx.carModelRepo.findAll()
         val chatTitle = chat?.let {
@@ -46,6 +59,13 @@ class SetupHandler(private val ctx: BotContext) {
             text = text,
             markup = Keyboards.modelList(models, targetChatId),
         )
+    }
+
+    private suspend fun deleteSetupMessages(p: PendingSetup) {
+        runCatching { ctx.tg.deleteMessage(p.chatId, p.cmdMsgId) }
+            .onFailure { logger.warn(throwable = it) { "<3a1b9e72> Failed to delete /setup cmd msg=${p.cmdMsgId} chat=${p.chatId}" } }
+        runCatching { ctx.tg.deleteMessage(p.chatId, p.botMsgId) }
+            .onFailure { logger.warn(throwable = it) { "<5c2d8f41> Failed to delete setup prompt msg=${p.botMsgId} chat=${p.chatId}" } }
     }
 
     // Callback: выбрана существующая модель

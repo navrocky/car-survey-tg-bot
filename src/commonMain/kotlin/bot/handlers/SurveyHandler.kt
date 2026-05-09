@@ -25,6 +25,8 @@ class SurveyHandler(private val ctx: BotContext) {
                 val parts = payload.split("_")
                 if (parts.size < 2) { sendWelcome(msg); return }
                 val chatId = parts[1].toLongOrNull() ?: run { sendWelcome(msg); return }
+                val senderId = parts.getOrNull(2)?.toLongOrNull()
+                if (senderId != null) ctx.checkin.deleteIfPending(senderId)
                 logger.info { "<2a7d4f93> Checkin deep-link user=$userId chat=$chatId" }
                 startCheckinFlow(msg, chatId)
             }
@@ -133,7 +135,7 @@ class SurveyHandler(private val ctx: BotContext) {
         val city = ctx.cityRepo.findById(cityId) ?: return
         logger.debug { "<a9e5b387> City selected user=$userId cityId=$cityId (${city.name})" }
         ctx.tg.answerCallbackQuery(cb.id)
-        completeRegistration(cb.message!!.messageId, userId, step.carModelId, step.sourceChatId, step.modificationId, city.id, city.name)
+        completeRegistration(cb.message!!.messageId, cb.from, step.carModelId, step.sourceChatId, step.modificationId, city.id, city.name)
     }
 
     // Callback: пользователь хочет ввести город вручную
@@ -161,7 +163,7 @@ class SurveyHandler(private val ctx: BotContext) {
             ?.trim() ?: return
         ctx.tg.answerCallbackQuery(cb.id)
         val cityId = ctx.cityRepo.upsert(cityName)
-        completeRegistration(cb.message.messageId, userId, step.carModelId, step.sourceChatId, step.modificationId, cityId, cityName)
+        completeRegistration(cb.message.messageId, cb.from, step.carModelId, step.sourceChatId, step.modificationId, cityId, cityName)
     }
 
     // Текстовые сообщения в личке — обработка по текущему шагу
@@ -200,19 +202,36 @@ class SurveyHandler(private val ctx: BotContext) {
                 ctx.state.clear(userId)
                 ctx.admin.handleNewModNameText(msg, step.carModelId, step.targetChatId)
             }
+            is BotStep.AwaitNewCarModelAdmin -> {
+                ctx.state.clear(userId)
+                ctx.admin.handleNewCarModelAdminText(msg)
+            }
+            is BotStep.AwaitRenameCarModel -> {
+                ctx.state.clear(userId)
+                ctx.admin.handleRenameCarModelText(msg, step.modelId)
+            }
+            is BotStep.AwaitRenameModification -> {
+                ctx.state.clear(userId)
+                ctx.admin.handleModRenameText(msg, step.modId, step.carModelId, step.chatId)
+            }
+            is BotStep.AwaitRenameCity -> {
+                ctx.state.clear(userId)
+                ctx.admin.handleCityRenameText(msg, step.cityId)
+            }
             else -> { /* игнорируем */ }
         }
     }
 
     private suspend fun completeRegistration(
         editMessageId: Int,
-        userId: Long,
+        user: telegram.TgUser,
         carModelId: Long,
         sourceChatId: Long,
         modificationId: Long,
         cityId: Long,
         cityName: String,
     ) {
+        val userId = user.id
         ctx.state.clear(userId)
         val model = ctx.carModelRepo.findById(carModelId)
         val mod = ctx.modRepo.findById(modificationId)
@@ -221,8 +240,8 @@ class SurveyHandler(private val ctx: BotContext) {
         val ownerId = ctx.ownerRepo.upsert(
             telegramId = userId,
             carModelId = carModelId,
-            username = null,
-            displayName = null,
+            username = user.username,
+            displayName = user.displayName,
             modificationId = modificationId,
             cityId = cityId,
         )
@@ -238,7 +257,7 @@ class SurveyHandler(private val ctx: BotContext) {
         // Уведомление в исходную группу
         ctx.tg.sendMessage(
             chatId = sourceChatId,
-            text = "🚗 Новый участник зарегистрировался: ${mod?.name ?: "?"}, $cityName",
+            text = "🚗 ${user.displayName} (${user.mention}) зарегистрировался: ${mod?.name ?: "?"}, $cityName",
         )
     }
 }

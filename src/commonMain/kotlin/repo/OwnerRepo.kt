@@ -98,4 +98,20 @@ class OwnerRepo(private val db: Driver) {
                 override fun map(row: ResultSet.Row, converters: ValueEncoderRegistry) = row.get("cnt").asLong()
             },
         ).getOrThrow().first()
+
+    suspend fun countByModification(modId: Long): Long =
+        db.fetchAll(
+            Statement.create("SELECT COUNT(*) AS cnt FROM owners WHERE modification_id = :mid").bind("mid", modId),
+            object : RowMapper<Long> {
+                override fun map(row: ResultSet.Row, converters: ValueEncoderRegistry) = row.get("cnt").asLong()
+            },
+        ).getOrThrow().first()
+
+    suspend fun countByCity(cityId: Long): Long =
+        db.fetchAll(
+            Statement.create("SELECT COUNT(*) AS cnt FROM owners WHERE city_id = :cid").bind("cid", cityId),
+            object : RowMapper<Long> {
+                override fun map(row: ResultSet.Row, converters: ValueEncoderRegistry) = row.get("cnt").asLong()
+            },
+        ).getOrThrow().first()
 }

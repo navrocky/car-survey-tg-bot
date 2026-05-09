@@ -40,6 +40,13 @@ class ModificationRepo(private val db: Driver) {
             },
         ).getOrThrow().first()
 
+    suspend fun rename(id: Long, name: String) {
+        db.execute(
+            Statement.create("UPDATE modifications SET name = :name WHERE id = :id")
+                .bind("name", name).bind("id", id)
+        ).getOrThrow()
+    }
+
     suspend fun delete(id: Long) {
         db.execute(Statement.create("DELETE FROM modifications WHERE id = :id").bind("id", id)).getOrThrow()
     }

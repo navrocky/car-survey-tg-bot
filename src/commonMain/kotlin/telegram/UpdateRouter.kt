@@ -60,7 +60,6 @@ class UpdateRouter(private val ctx: BotContext) {
         logger.debug { "<80b3f6c9> Callback action=$action user=${cb.from.id} data=$data" }
 
         fun long(i: Int) = parts.getOrNull(i)?.toLongOrNull() ?: 0L
-        fun long2(i: Int) = parts.getOrNull(i)?.toLongOrNull() ?: 0L
 
         when (action) {
             // Survey / регистрация
@@ -76,7 +75,7 @@ class UpdateRouter(private val ctx: BotContext) {
             "city_manual"    -> ctx.survey.onCityManual(cb)
             "city_save"      -> ctx.survey.onSaveCityText(cb)
 
-            // Profile — mod selection might be in edit mode
+            // Profile
             "edit_mod"       -> ctx.profile.onEditMod(cb, long(1))
             "edit_city"      -> ctx.profile.onEditCity(cb, long(1))
             "rm_car"         -> ctx.profile.onRemoveCar(cb, long(1))
@@ -88,15 +87,35 @@ class UpdateRouter(private val ctx: BotContext) {
             "model_select"   -> ctx.setup.onModelSelected(cb, long(1), long(2))
             "model_new"      -> ctx.setup.onNewModel(cb, long(1))
 
-            // Admin
-            "admin_chat"      -> ctx.admin.onChatSelected(cb, long(1))
-            "rollcall"        -> ctx.admin.onRollCall(cb, long(1))
-            "rollcall_restart"-> ctx.admin.onRollCallRestart(cb, long(1))
-            "endrollcall"     -> ctx.admin.onEndRollCall(cb, long(1))
-            "mods_menu"       -> ctx.admin.onModsMenu(cb, long(1))
-            "mod_add"         -> ctx.admin.onModAdd(cb, long(1))
-            "mod_del_list"    -> ctx.admin.onModDelList(cb, long(1))
-            "mod_del"         -> ctx.admin.onModDel(cb, long(1), long(2))
+            // Admin — верхний уровень
+            "admin_top"      -> ctx.admin.onAdminTop(cb)
+            "admin_groups"   -> ctx.admin.onMyGroups(cb)
+
+            // Admin — модели авто
+            "admin_models"        -> ctx.admin.onCarModelsMenu(cb)
+            "admin_model"         -> ctx.admin.onCarModelActions(cb, long(1))
+            "admin_model_add"     -> ctx.admin.onCarModelAdd(cb)
+            "admin_model_rename"  -> ctx.admin.onCarModelRename(cb, long(1))
+            "admin_model_del"     -> ctx.admin.onCarModelDel(cb, long(1))
+
+            // Admin — группы и перекличка
+            "admin_chat"          -> ctx.admin.onChatSelected(cb, long(1))
+            "rollcall"            -> ctx.admin.onRollCall(cb, long(1))
+            "rollcall_restart"    -> ctx.admin.onRollCallRestart(cb, long(1))
+            "endrollcall"         -> ctx.admin.onEndRollCall(cb, long(1))
+
+            // Admin — комплектации
+            "mods_menu"      -> ctx.admin.onModsMenu(cb, long(1))
+            "mod_action"     -> ctx.admin.onModAction(cb, long(1), long(2))
+            "mod_add"        -> ctx.admin.onModAdd(cb, long(1))
+            "mod_rename"     -> ctx.admin.onModRename(cb, long(1), long(2))
+            "mod_del"        -> ctx.admin.onModDel(cb, long(1), long(2))
+
+            // Admin — города (суперадмин)
+            "admin_cities"       -> ctx.admin.onCitiesMenu(cb)
+            "admin_city"         -> ctx.admin.onCityActions(cb, long(1))
+            "admin_city_rename"  -> ctx.admin.onCityRename(cb, long(1))
+            "admin_city_del"     -> ctx.admin.onCityDel(cb, long(1))
 
             // Stats
             "stats_model"     -> ctx.stats.onModelSelected(cb, long(1))
@@ -110,6 +129,9 @@ class UpdateRouter(private val ctx: BotContext) {
                 val chat = ctx.chatRepo.findById(long(1)) ?: return
                 ctx.stats.onModelSelected(cb, chat.carModelId)
             }
+
+            // Заглушка для заблокированных кнопок
+            "noop"           -> ctx.tg.answerCallbackQuery(cb.id)
 
             else -> ctx.tg.answerCallbackQuery(cb.id)
         }

@@ -12,17 +12,26 @@ import telegram.TelegramClient
 import telegram.UpdateRouter
 
 fun main() = runBlocking {
+    val config = Config()
+    val logLevel = when (config.logLevel.uppercase()) {
+        "DEBUG" -> LogLevel.DEBUG
+        "INFO"  -> LogLevel.INFO
+        "WARN"  -> LogLevel.WARN
+        "ERROR" -> LogLevel.ERROR
+        else    -> error("Unknown LOG_LEVEL '${config.logLevel}', expected: DEBUG, INFO, WARN, ERROR")
+    }
     LoggerFactory.install(
         LoggerConfig.Builder()
-            .minLevel(LogLevel.DEBUG)
+            .minLevel(logLevel)
             .addSink(ConsoleSink(LogFormatters.pretty(showEmoji = true, includeTimestamp = true)))
             .build()
     )
     val logger = LoggerFactory.get("Main")
 
     try {
-        val config = Config()
-        logger.info { "<a3f1c892> Starting car-survey-tg-bot (DB: ${config.dbDriver})" }
+        logger.info { "<a3f1c892> Starting car-survey-tg-bot" }
+        logger.info { "<b1d4e792> Config: db=${config.dbDriver} url=${config.dbUrl} logLevel=${config.logLevel} pollTimeout=${config.pollTimeout}s msgDeleteDelay=${config.msgDeleteDelaySec}s" }
+        logger.info { "<c2e5f841> Config: superadminIds=${if (config.superadminIds.isEmpty()) "(none)" else config.superadminIds.joinToString()}" }
 
         val db = createDatabase(config)
         logger.info { "<7d4e2b10> Database ready" }
@@ -31,7 +40,7 @@ fun main() = runBlocking {
         val me = tg.getMe()
         logger.info { "<c5f8a034> Bot: @${me.username} (${me.firstName})" }
 
-        val ctx = BotContext(db, tg, config, botId = me.id)
+        val ctx = BotContext(db, tg, config, botId = me.id, scope = this)
         val router = UpdateRouter(ctx)
         val poller = LongPoller(tg, router::handle, config.pollTimeout)
 

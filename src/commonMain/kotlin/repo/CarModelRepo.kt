@@ -38,4 +38,17 @@ class CarModelRepo(private val db: Driver) {
                 override fun map(row: ResultSet.Row, converters: ValueEncoderRegistry) = row.get("id").asLong()
             },
         ).getOrThrow().first()
+
+    suspend fun rename(id: Long, name: String) {
+        db.execute(
+            Statement.create("UPDATE car_models SET name = :name WHERE id = :id")
+                .bind("name", name).bind("id", id)
+        ).getOrThrow()
+    }
+
+    suspend fun delete(id: Long) {
+        db.execute(
+            Statement.create("DELETE FROM car_models WHERE id = :id").bind("id", id)
+        ).getOrThrow()
+    }
 }
