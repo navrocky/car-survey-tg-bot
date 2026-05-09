@@ -14,7 +14,7 @@ suspend fun createDatabase(config: Config): Driver {
         )
 
         "sqlite" -> SQLite(url = config.dbUrl)
-        else -> error("Unknown DB_DRIVER '${config.dbDriver}'. Use 'postgres' or 'sqlite'.")
+        else -> error("<f4b7e209> Unknown DB_DRIVER '${config.dbDriver}'. Use 'postgres' or 'sqlite'.")
     }
     db.migrate(migrationsFor(config.dbDriver)).getOrThrow()
     return db

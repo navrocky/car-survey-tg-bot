@@ -15,7 +15,7 @@ class AdminHandler(private val ctx: BotContext) {
     // /admin в личке: показываем список настроенных чатов, где user is admin
     suspend fun handleAdmin(msg: TgMessage) {
         val userId = msg.from?.id ?: return
-        logger.debug { "Admin panel requested user=$userId" }
+        logger.debug { "<51f8a3c6> Admin panel requested user=$userId" }
         val allChats = ctx.chatRepo.findAll()
         val adminChats = allChats.filter { chat ->
             runCatching { ctx.tg.getChatMember(chat.id, userId).isAdmin }.getOrDefault(false)
@@ -99,7 +99,7 @@ class AdminHandler(private val ctx: BotContext) {
         val chat = ctx.chatRepo.findById(chatId) ?: return
         val model = ctx.carModelRepo.findById(chat.carModelId)
         val modelName = model?.name ?: "автомобиль"
-        logger.info { "Roll call started chat=$chatId model=$modelName" }
+        logger.info { "<8e1b4d92> Roll call started chat=$chatId model=$modelName" }
         val rollCallId = ctx.rollCallRepo.create(chatId)
 
         val rollCallMsg = ctx.tg.sendMessage(
@@ -128,7 +128,7 @@ class AdminHandler(private val ctx: BotContext) {
         }
         existing.messageId?.let { msgId ->
             val count = ctx.ownerRepo.countByModel(ctx.chatRepo.findById(chatId)!!.carModelId)
-            logger.info { "Roll call ended chat=$chatId total=$count participants" }
+            logger.info { "<0a6f3c57> Roll call ended chat=$chatId total=$count participants" }
             runCatching { ctx.tg.editMessageText(chatId, msgId, "📋 Перекличка завершена ✓\nВсего: $count участников.") }
             runCatching { ctx.tg.unpinChatMessage(chatId, msgId) }
         }
@@ -188,7 +188,7 @@ class AdminHandler(private val ctx: BotContext) {
 
     // Callback: удалить конкретную комплектацию
     suspend fun onModDel(cb: TgCallbackQuery, chatId: Long, modId: Long) {
-        logger.info { "Modification deleted by user=${cb.from.id} modId=$modId chat=$chatId" }
+        logger.info { "<4e9c1a30> Modification deleted by user=${cb.from.id} modId=$modId chat=$chatId" }
         ctx.modRepo.delete(modId)
         ctx.tg.answerCallbackQuery(cb.id, "Удалено ✓")
         onModsMenu(cb, chatId)
@@ -198,7 +198,7 @@ class AdminHandler(private val ctx: BotContext) {
     suspend fun handleNewModNameText(msg: TgMessage, carModelId: Long, chatId: Long) {
         val userId = msg.from?.id ?: return
         val name = msg.text?.trim() ?: return
-        logger.info { "New modification added by user=$userId model=$carModelId name=$name" }
+        logger.info { "<d7b2e894> New modification added by user=$userId model=$carModelId name=$name" }
         ctx.modRepo.insert(carModelId, name)
         val model = ctx.carModelRepo.findById(carModelId)
         ctx.tg.sendMessage(

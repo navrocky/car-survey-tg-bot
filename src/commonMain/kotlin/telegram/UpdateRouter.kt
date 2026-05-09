@@ -21,13 +21,13 @@ class UpdateRouter(private val ctx: BotContext) {
     private suspend fun handleGroupMessage(msg: TgMessage) {
         msg.newChatMembers?.let { members ->
             if (members.any { it.id == ctx.botId }) {
-                logger.info { "Bot added to group chat=${msg.chat.id}" }
+                logger.info { "<1b8f4c96> Bot added to group chat=${msg.chat.id}" }
                 ctx.setup.handleBotAdded(msg)
                 return
             }
         }
         val cmd = msg.commandName() ?: return
-        logger.debug { "Group command=/$cmd chat=${msg.chat.id} user=${msg.from?.id}" }
+        logger.debug { "<7e2d5a31> Group command=/$cmd chat=${msg.chat.id} user=${msg.from?.id}" }
         when (cmd) {
             "setup"   -> ctx.setup.handleSetup(msg)
             "checkin" -> ctx.checkin.handleCheckin(msg)
@@ -39,7 +39,7 @@ class UpdateRouter(private val ctx: BotContext) {
     private suspend fun handlePrivateMessage(msg: TgMessage) {
         val cmd = msg.commandName()
         if (cmd != null) {
-            logger.debug { "Private command=/$cmd user=${msg.from?.id}" }
+            logger.debug { "<3f9c0b68> Private command=/$cmd user=${msg.from?.id}" }
             when (cmd) {
                 "start" -> ctx.survey.handleStart(msg)
                 "me"    -> ctx.profile.handleMe(msg)
@@ -47,7 +47,7 @@ class UpdateRouter(private val ctx: BotContext) {
                 "admin" -> ctx.admin.handleAdmin(msg)
             }
         } else {
-            logger.debug { "Private text user=${msg.from?.id} text=${msg.text?.take(40)}" }
+            logger.debug { "<d4a7e152> Private text user=${msg.from?.id} text=${msg.text?.take(40)}" }
             ctx.survey.handleText(msg)
         }
     }
@@ -57,7 +57,7 @@ class UpdateRouter(private val ctx: BotContext) {
         val data = cb.data ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val parts = data.split(":")
         val action = parts[0]
-        logger.debug { "Callback action=$action user=${cb.from.id} data=$data" }
+        logger.debug { "<80b3f6c9> Callback action=$action user=${cb.from.id} data=$data" }
 
         fun long(i: Int) = parts.getOrNull(i)?.toLongOrNull() ?: 0L
         fun long2(i: Int) = parts.getOrNull(i)?.toLongOrNull() ?: 0L

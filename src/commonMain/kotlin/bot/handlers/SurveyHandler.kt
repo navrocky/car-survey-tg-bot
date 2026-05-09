@@ -17,7 +17,7 @@ class SurveyHandler(private val ctx: BotContext) {
 
         when {
             payload.isNullOrEmpty() || payload == "/start" -> {
-                logger.debug { "Start without payload user=$userId" }
+                logger.debug { "<5c1e8a40> Start without payload user=$userId" }
                 sendWelcome(msg)
             }
             payload.startsWith("checkin_") -> {
@@ -25,16 +25,16 @@ class SurveyHandler(private val ctx: BotContext) {
                 val parts = payload.split("_")
                 if (parts.size < 2) { sendWelcome(msg); return }
                 val chatId = parts[1].toLongOrNull() ?: run { sendWelcome(msg); return }
-                logger.info { "Checkin deep-link user=$userId chat=$chatId" }
+                logger.info { "<2a7d4f93> Checkin deep-link user=$userId chat=$chatId" }
                 startCheckinFlow(msg, chatId)
             }
             payload.startsWith("setup_") -> {
                 val chatId = payload.removePrefix("setup_").toLongOrNull() ?: run { sendWelcome(msg); return }
-                logger.info { "Setup deep-link user=$userId chat=$chatId" }
+                logger.info { "<b6e0c318> Setup deep-link user=$userId chat=$chatId" }
                 ctx.setup.handleSetupStart(msg, chatId)
             }
             else -> {
-                logger.debug { "Unknown start payload='$payload' user=$userId" }
+                logger.debug { "<9f5a1d72> Unknown start payload='$payload' user=$userId" }
                 sendWelcome(msg)
             }
         }
@@ -52,7 +52,7 @@ class SurveyHandler(private val ctx: BotContext) {
         val userId = msg.from?.id ?: return
         val chat = ctx.chatRepo.findById(chatId)
         if (chat == null) {
-            logger.debug { "Checkin flow: chat=$chatId not configured, user=$userId" }
+            logger.debug { "<4c8b2e06> Checkin flow: chat=$chatId not configured, user=$userId" }
             ctx.tg.sendMessage(userId, "⚠️ Чат не настроен. Обратись к администратору группы.")
             return
         }
@@ -62,7 +62,7 @@ class SurveyHandler(private val ctx: BotContext) {
         // Если уже зарегистрирован — показываем текущие данные
         val existing = ctx.ownerRepo.findByUserAndModel(userId, chat.carModelId)
         if (existing != null) {
-            logger.debug { "User=$userId already registered for model=${chat.carModelId}" }
+            logger.debug { "<e1f7c439> User=$userId already registered for model=${chat.carModelId}" }
             val mod = existing.modificationId?.let { ctx.modRepo.findById(it) }
             val city = existing.cityId?.let { ctx.cityRepo.findById(it) }
             ctx.tg.sendMessage(
@@ -76,7 +76,7 @@ class SurveyHandler(private val ctx: BotContext) {
         }
 
         val mods = ctx.modRepo.findByModel(chat.carModelId)
-        logger.info { "Starting registration flow user=$userId model=${chat.carModelId} (${modelName})" }
+        logger.info { "<0d3a9b65> Starting registration flow user=$userId model=${chat.carModelId} (${modelName})" }
         ctx.state.set(userId, BotStep.AwaitModification(chat.carModelId, chatId))
         ctx.tg.sendMessage(
             chatId = userId,
@@ -97,7 +97,7 @@ class SurveyHandler(private val ctx: BotContext) {
             else -> { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела, введи /checkin снова."); return }
         }
         val mod = ctx.modRepo.findById(modificationId) ?: return
-        logger.debug { "Mod selected user=$userId modificationId=$modificationId (${mod.name})" }
+        logger.debug { "<78c4f201> Mod selected user=$userId modificationId=$modificationId (${mod.name})" }
         ctx.state.set(userId, BotStep.AwaitCity(carModelId, sourceChatId, modificationId))
         val topCities = ctx.cityRepo.topByModel(carModelId)
         ctx.tg.answerCallbackQuery(cb.id)
@@ -131,7 +131,7 @@ class SurveyHandler(private val ctx: BotContext) {
         val step = ctx.state.get(userId) as? BotStep.AwaitCity
             ?: run { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
         val city = ctx.cityRepo.findById(cityId) ?: return
-        logger.debug { "City selected user=$userId cityId=$cityId (${city.name})" }
+        logger.debug { "<a9e5b387> City selected user=$userId cityId=$cityId (${city.name})" }
         ctx.tg.answerCallbackQuery(cb.id)
         completeRegistration(cb.message!!.messageId, userId, step.carModelId, step.sourceChatId, step.modificationId, city.id, city.name)
     }
@@ -216,7 +216,7 @@ class SurveyHandler(private val ctx: BotContext) {
         ctx.state.clear(userId)
         val model = ctx.carModelRepo.findById(carModelId)
         val mod = ctx.modRepo.findById(modificationId)
-        logger.info { "Registration complete user=$userId model=${model?.name} mod=${mod?.name} city=$cityName" }
+        logger.info { "<3d0c7f4e> Registration complete user=$userId model=${model?.name} mod=${mod?.name} city=$cityName" }
 
         val ownerId = ctx.ownerRepo.upsert(
             telegramId = userId,

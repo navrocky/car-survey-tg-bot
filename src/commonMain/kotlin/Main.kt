@@ -22,14 +22,14 @@ fun main() = runBlocking {
 
     try {
         val config = Config()
-        logger.info { "Starting car-survey-tg-bot (DB: ${config.dbDriver})" }
+        logger.info { "<a3f1c892> Starting car-survey-tg-bot (DB: ${config.dbDriver})" }
 
         val db = createDatabase(config)
-        logger.info { "Database ready" }
+        logger.info { "<7d4e2b10> Database ready" }
 
         val tg = TelegramClient(config.botToken)
         val me = tg.getMe()
-        logger.info { "Bot: @${me.username} (${me.firstName})" }
+        logger.info { "<c5f8a034> Bot: @${me.username} (${me.firstName})" }
 
         val ctx = BotContext(db, tg, config, botId = me.id)
         val router = UpdateRouter(ctx)
@@ -39,6 +39,6 @@ fun main() = runBlocking {
         tg.close()
 
     } catch (e: Exception) {
-        logger.error(throwable = e) { "Fatal error: ${e.message}" }
+        logger.error(throwable = e) { "<1e7b3d96> Fatal error: ${e.message}" }
     }
 }

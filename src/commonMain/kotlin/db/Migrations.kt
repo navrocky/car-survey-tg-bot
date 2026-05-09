@@ -107,5 +107,5 @@ private val sqliteMigrations: List<MigrationFile> = listOf(
 fun migrationsFor(driver: String): List<MigrationFile> = when (driver) {
     "postgres" -> postgresMigrations
     "sqlite" -> sqliteMigrations
-    else -> error("Unknown DB_DRIVER '$driver'")
+    else -> error("<8c3a5d61> Unknown DB_DRIVER '$driver'")
 }

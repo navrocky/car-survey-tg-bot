@@ -8,4 +8,4 @@ import platform.posix.getenv
 fun env(key: String): String? = getenv(key)?.toKString()
 
 fun requireEnv(key: String, default: String? = null): String =
-    env(key) ?: default ?: error("Missing required env variable: $key")
+    env(key) ?: default ?: error("<2e0f9b74> Missing required env variable: $key")

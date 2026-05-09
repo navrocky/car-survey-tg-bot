@@ -16,7 +16,7 @@ class CheckinHandler(private val ctx: BotContext) {
     suspend fun handleCheckin(msg: TgMessage) {
         val chat = ctx.chatRepo.findById(msg.chat.id)
         if (chat == null) {
-            logger.debug { "Checkin: chat=${msg.chat.id} not configured" }
+            logger.debug { "<f86a2d15> Checkin: chat=${msg.chat.id} not configured" }
             ctx.tg.sendMessage(
                 chatId = msg.chat.id,
                 text = "⚠️ Чат не настроен. Администратор должен выполнить /setup.",
@@ -26,7 +26,7 @@ class CheckinHandler(private val ctx: BotContext) {
         val model = ctx.carModelRepo.findById(chat.carModelId)
         val senderId = msg.from?.id ?: return
         val senderMention = msg.from.mention
-        logger.info { "Checkin initiated chat=${msg.chat.id} user=$senderId model=${model?.name}" }
+        logger.info { "<c2b9e470> Checkin initiated chat=${msg.chat.id} user=$senderId model=${model?.name}" }
 
         // payload: checkin_<chatId>_<senderId> — уникален для каждого вызова
         val url = "https://t.me/${ctx.config.botUsername}?start=checkin_${msg.chat.id}_$senderId"

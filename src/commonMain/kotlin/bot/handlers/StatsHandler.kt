@@ -13,7 +13,7 @@ class StatsHandler(private val ctx: BotContext) {
     suspend fun handleStats(msg: TgMessage) {
         val chatId = msg.chat.id
         val isGroup = msg.chat.type == "group" || msg.chat.type == "supergroup"
-        logger.debug { "Stats requested chat=$chatId isGroup=$isGroup user=${msg.from?.id}" }
+        logger.debug { "<83e0c6f2> Stats requested chat=$chatId isGroup=$isGroup user=${msg.from?.id}" }
 
         if (isGroup) {
             val chat = ctx.chatRepo.findById(chatId)
@@ -66,7 +66,7 @@ class StatsHandler(private val ctx: BotContext) {
     private suspend fun showStats(chatId: Long, carModelId: Long, editMessageId: Int? = null) {
         val model = ctx.carModelRepo.findById(carModelId)
         val total = ctx.ownerRepo.countByModel(carModelId)
-        logger.info { "Showing stats model=${model?.name} total=$total to chat=$chatId" }
+        logger.info { "<1a7d4b90> Showing stats model=${model?.name} total=$total to chat=$chatId" }
         val cities = ctx.statsRepo.byCities(carModelId)
         val mods = ctx.statsRepo.byModifications(carModelId)
 

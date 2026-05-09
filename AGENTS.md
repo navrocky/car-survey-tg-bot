@@ -1,5 +1,83 @@
 # AGENTS.md — Инструкции для AI-агентов
 
+## Теги для идентификации сообщений (ОБЯЗАТЕЛЬНО)
+
+Каждое сообщение в лог и каждый текст исключения **должны начинаться** с уникального 8-символьного hex-тега в угловых скобках:
+
+```kotlin
+logger.info { "<a3f1c892> Starting bot..." }
+logger.error(throwable = e) { "<1e7b3d96> Fatal error: ${e.message}" }
+throw TelegramApiException("<7a1f3b54> Telegram $method failed: ${body.description}")
+error("<f4b7e209> Unknown DB_DRIVER '${config.dbDriver}'")
+```
+
+**Правила:**
+- Тег — ровно 8 hex-символов (0-9, a-f), в скобках `<` и `>`, первым в строке сообщения
+- Теги уникальны **во всём проекте** — перед добавлением нового проверь grep-ом что он не занят:
+  `grep -r "новый_тег" src/`
+- Тег **не меняется** при переименовании, рефакторинге или правке текста сообщения — он идентифицирует место в коде, а не текст
+- Для `val msg = ...` который используется и в `logger.error { msg }`, и в `throw Exception(msg)` — тег ставится в `msg` один раз и наследуется обоими
+- Все существующие теги зафиксированы ниже — не используй их повторно
+
+**Реестр занятых тегов:**
+| Тег | Файл | Описание |
+|-----|------|----------|
+| `a3f1c892` | Main.kt | Starting bot |
+| `7d4e2b10` | Main.kt | Database ready |
+| `c5f8a034` | Main.kt | Bot info |
+| `1e7b3d96` | Main.kt | Fatal error |
+| `8a2f0c51` | LongPoller.kt | Polling started |
+| `4b9e6d23` | LongPoller.kt | Conflict warn |
+| `f2a85c70` | LongPoller.kt | API error |
+| `3c1d9e47` | LongPoller.kt | Network error |
+| `6e0b4f82` | LongPoller.kt | Handler error |
+| `d9751a3c` | TelegramClient.kt | GET debug |
+| `b4c2e861` | TelegramClient.kt | GET network error |
+| `05f3a719` | TelegramClient.kt | GET HTTP error |
+| `7a1f3b54` | TelegramClient.kt | GET API error |
+| `2c6e8d30` | TelegramClient.kt | GET ok |
+| `91b5f047` | TelegramClient.kt | POST debug |
+| `4d7a2e83` | TelegramClient.kt | POST network error |
+| `c0f9b162` | TelegramClient.kt | POST HTTP error |
+| `38a4d7e5` | TelegramClient.kt | POST API error |
+| `a5e3d079` | TelegramClient.kt | POST ok |
+| `1b8f4c96` | UpdateRouter.kt | Bot added to group |
+| `7e2d5a31` | UpdateRouter.kt | Group command |
+| `3f9c0b68` | UpdateRouter.kt | Private command |
+| `d4a7e152` | UpdateRouter.kt | Private text |
+| `80b3f6c9` | UpdateRouter.kt | Callback |
+| `5c1e8a40` | SurveyHandler.kt | Start no payload |
+| `2a7d4f93` | SurveyHandler.kt | Checkin deep-link |
+| `b6e0c318` | SurveyHandler.kt | Setup deep-link |
+| `9f5a1d72` | SurveyHandler.kt | Unknown payload |
+| `4c8b2e06` | SurveyHandler.kt | Chat not configured |
+| `e1f7c439` | SurveyHandler.kt | Already registered |
+| `0d3a9b65` | SurveyHandler.kt | Starting registration |
+| `78c4f201` | SurveyHandler.kt | Mod selected |
+| `a9e5b387` | SurveyHandler.kt | City selected |
+| `3d0c7f4e` | SurveyHandler.kt | Registration complete |
+| `f86a2d15` | CheckinHandler.kt | Chat not configured |
+| `c2b9e470` | CheckinHandler.kt | Checkin initiated |
+| `51f8a3c6` | AdminHandler.kt | Admin panel |
+| `8e1b4d92` | AdminHandler.kt | Roll call started |
+| `0a6f3c57` | AdminHandler.kt | Roll call ended |
+| `4e9c1a30` | AdminHandler.kt | Modification deleted |
+| `d7b2e894` | AdminHandler.kt | New modification added |
+| `7f0d5b63` | SetupHandler.kt | Setup initiated |
+| `2b8e4c91` | SetupHandler.kt | Chat linked to model |
+| `a3d1f706` | SetupHandler.kt | New car model |
+| `e5c9b024` | ProfileHandler.kt | Profile requested |
+| `18f7a3d5` | ProfileHandler.kt | Profile (callback) |
+| `6b2e0c84` | ProfileHandler.kt | Edit mod initiated |
+| `9d4f7a12` | ProfileHandler.kt | Modification updated |
+| `c3a8e560` | ProfileHandler.kt | City updated |
+| `5f1b9d47` | ProfileHandler.kt | Car removed |
+| `83e0c6f2` | StatsHandler.kt | Stats requested |
+| `1a7d4b90` | StatsHandler.kt | Showing stats |
+| `f4b7e209` | Database.kt | Unknown DB driver |
+| `8c3a5d61` | Migrations.kt | Unknown DB driver |
+| `2e0f9b74` | Env.kt | Missing env variable |
+
 ## Архитектура
 
 ```

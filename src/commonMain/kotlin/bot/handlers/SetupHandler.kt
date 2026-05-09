@@ -14,7 +14,7 @@ class SetupHandler(private val ctx: BotContext) {
     suspend fun handleSetup(msg: TgMessage) {
         val chatId = msg.chat.id
         val userId = msg.from?.id ?: return
-        logger.info { "Setup initiated chat=$chatId user=$userId" }
+        logger.info { "<7f0d5b63> Setup initiated chat=$chatId user=$userId" }
         val url = "https://t.me/${ctx.config.botUsername}?start=setup_$chatId"
         ctx.tg.sendMessage(
             chatId = chatId,
@@ -54,7 +54,7 @@ class SetupHandler(private val ctx: BotContext) {
         val model = ctx.carModelRepo.findById(modelId) ?: return
         val chat = ctx.chatRepo.findById(targetChatId)
         val title = chat?.title
-        logger.info { "Chat=$targetChatId linked to model=${model.name} by user=$userId" }
+        logger.info { "<2b8e4c91> Chat=$targetChatId linked to model=${model.name} by user=$userId" }
         ctx.chatRepo.upsert(targetChatId, title, modelId)
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
@@ -85,7 +85,7 @@ class SetupHandler(private val ctx: BotContext) {
 
         val existing = ctx.carModelRepo.findByName(name)
         val modelId = existing?.id ?: ctx.carModelRepo.insert(name)
-        logger.info { "New car model '$name' (id=$modelId, existing=${existing != null}) linked to chat=$targetChatId by user=$userId" }
+        logger.info { "<a3d1f706> New car model '$name' (id=$modelId, existing=${existing != null}) linked to chat=$targetChatId by user=$userId" }
         val chat = ctx.chatRepo.findById(targetChatId)
         ctx.chatRepo.upsert(targetChatId, chat?.title, modelId)
 
