@@ -2,15 +2,18 @@ package bot.handlers
 
 import bot.BotContext
 import bot.Keyboards
+import dev.shivathapaa.logger.api.LoggerFactory
 import telegram.TgCallbackQuery
 import telegram.TgMessage
 
 class StatsHandler(private val ctx: BotContext) {
+    private val logger = LoggerFactory.get("StatsHandler")
 
     // /stats — в группе знаем модель, в личке спрашиваем (если несколько авто)
     suspend fun handleStats(msg: TgMessage) {
         val chatId = msg.chat.id
         val isGroup = msg.chat.type == "group" || msg.chat.type == "supergroup"
+        logger.debug { "Stats requested chat=$chatId isGroup=$isGroup user=${msg.from?.id}" }
 
         if (isGroup) {
             val chat = ctx.chatRepo.findById(chatId)
@@ -63,6 +66,7 @@ class StatsHandler(private val ctx: BotContext) {
     private suspend fun showStats(chatId: Long, carModelId: Long, editMessageId: Int? = null) {
         val model = ctx.carModelRepo.findById(carModelId)
         val total = ctx.ownerRepo.countByModel(carModelId)
+        logger.info { "Showing stats model=${model?.name} total=$total to chat=$chatId" }
         val cities = ctx.statsRepo.byCities(carModelId)
         val mods = ctx.statsRepo.byModifications(carModelId)
 

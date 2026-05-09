@@ -3,20 +3,24 @@ package bot.handlers
 import bot.BotContext
 import bot.BotStep
 import bot.Keyboards
+import dev.shivathapaa.logger.api.LoggerFactory
 import telegram.TgCallbackQuery
 import telegram.TgMessage
 
 class ProfileHandler(private val ctx: BotContext) {
+    private val logger = LoggerFactory.get("ProfileHandler")
 
     // /me в личке
     suspend fun handleMe(msg: TgMessage) {
         val userId = msg.from?.id ?: return
+        logger.debug { "Profile requested user=$userId" }
         showProfile(userId)
     }
 
     // вызов из callback
     suspend fun handleMeForUser(userId: Long, callbackQueryId: String) {
         ctx.tg.answerCallbackQuery(callbackQueryId)
+        logger.debug { "Profile requested (callback) user=$userId" }
         showProfile(userId)
     }
 
@@ -55,6 +59,7 @@ class ProfileHandler(private val ctx: BotContext) {
         val userId = cb.from.id
         val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: return
         val mods = ctx.modRepo.findByModel(owner.carModelId)
+        logger.debug { "Edit modification initiated user=$userId ownerId=$ownerId" }
         ctx.state.set(userId, BotStep.EditModification(ownerId, owner.carModelId))
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
@@ -88,6 +93,7 @@ class ProfileHandler(private val ctx: BotContext) {
         ctx.ownerRepo.updateModification(step.ownerId, modificationId)
         ctx.state.clear(userId)
         val mod = ctx.modRepo.findById(modificationId)
+        logger.info { "Modification updated user=$userId ownerId=${step.ownerId} mod=${mod?.name}" }
         ctx.tg.answerCallbackQuery(cb.id, "✅ Комплектация обновлена")
         ctx.tg.editMessageText(
             chatId = userId,
@@ -104,6 +110,7 @@ class ProfileHandler(private val ctx: BotContext) {
         val city = ctx.cityRepo.findById(cityId) ?: return
         ctx.ownerRepo.updateCity(step.ownerId, cityId)
         ctx.state.clear(userId)
+        logger.info { "City updated user=$userId ownerId=${step.ownerId} city=${city.name}" }
         ctx.tg.answerCallbackQuery(cb.id, "✅ Город обновлён")
         ctx.tg.editMessageText(
             chatId = userId,
@@ -129,6 +136,7 @@ class ProfileHandler(private val ctx: BotContext) {
     // Callback: подтверждение удаления
     suspend fun onRemoveCarConfirm(cb: TgCallbackQuery, ownerId: Long) {
         val userId = cb.from.id
+        logger.info { "Car removed user=$userId ownerId=$ownerId" }
         ctx.ownerRepo.delete(ownerId)
         ctx.state.clear(userId)
         ctx.tg.answerCallbackQuery(cb.id, "Удалено ✓")

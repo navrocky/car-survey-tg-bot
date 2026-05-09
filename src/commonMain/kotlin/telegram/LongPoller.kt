@@ -17,8 +17,16 @@ class LongPoller(
         while (true) {
             val updates = try {
                 tg.getUpdates(offset = offset, timeout = timeout)
+            } catch (e: TelegramApiException) {
+                if (e.message?.contains("Conflict:") == true) {
+                    logger.warn { "getUpdates conflict (previous session still active), retrying in 3s…" }
+                } else {
+                    logger.error { "getUpdates API error: ${e.message}" }
+                }
+                delay(3_000.milliseconds)
+                continue
             } catch (e: Exception) {
-                logger.error(throwable = e) { "getUpdates error: ${e.message}" }
+                logger.error(throwable = e) { "getUpdates network error: ${e.message}" }
                 delay(3_000.milliseconds)
                 continue
             }

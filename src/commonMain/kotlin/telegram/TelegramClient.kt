@@ -1,5 +1,6 @@
 package telegram
 
+import dev.shivathapaa.logger.api.LoggerFactory
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.*
@@ -11,7 +12,11 @@ import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.*
 import util.env
 
+class TelegramApiException(message: String) : Exception(message)
+
 class TelegramClient(token: String) {
+
+    private val logger = LoggerFactory.get("TelegramClient")
 
     private val base = "https://api.telegram.org/bot$token"
 
@@ -124,10 +129,27 @@ class TelegramClient(token: String) {
         }
     }
 
+    private fun Any.short() = if (this is String && length > 100) "${take(100)}…" else toString()
+
     private suspend inline fun <reified T> get(method: String): T {
-        val response = http.get("$base/$method")
+        logger.debug { "→ GET $method" }
+        val response = try {
+            http.get("$base/$method")
+        } catch (e: Exception) {
+            logger.error(throwable = e) { "← GET $method network error: ${e.message}" }
+            throw e
+        }
+        if (!response.status.isSuccess()) {
+            val msg = "Telegram $method HTTP ${response.status.value}"
+            logger.error { "← GET $method HTTP ${response.status.value}" }
+            throw TelegramApiException(msg)
+        }
         val body = response.body<TgResponse<T>>()
-        return body.result ?: error("Telegram $method failed: ${body.description}")
+        if (body.result == null) {
+            throw TelegramApiException("Telegram $method failed: ${body.description}")
+        }
+        logger.debug { "← GET $method ok" }
+        return body.result
     }
 
     private suspend inline fun <reified T> post(
@@ -135,6 +157,7 @@ class TelegramClient(token: String) {
         crossinline params: MutableMap<String, Any>.() -> Unit = {},
     ): T {
         val rawParams = buildMap<String, Any> { params() }
+        logger.debug { "→ POST $method ${rawParams.entries.joinToString(", ") { "${it.key}=${it.value.short()}" }}" }
         val body = buildJsonObject {
             rawParams.forEach { (key, value) ->
                 when (value) {
@@ -148,12 +171,26 @@ class TelegramClient(token: String) {
                 }
             }
         }
-        val response = http.post("$base/$method") {
-            contentType(ContentType.Application.Json)
-            setBody(body)
+        val response = try {
+            http.post("$base/$method") {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+        } catch (e: Exception) {
+            logger.error(throwable = e) { "← POST $method network error: ${e.message}" }
+            throw e
+        }
+        if (!response.status.isSuccess()) {
+            val msg = "Telegram $method HTTP ${response.status.value}"
+            logger.error { "← POST $method HTTP ${response.status.value}" }
+            throw TelegramApiException(msg)
         }
         val tgResponse = response.body<TgResponse<T>>()
-        return tgResponse.result ?: error("Telegram $method failed: ${tgResponse.description}")
+        if (tgResponse.result == null) {
+            throw TelegramApiException("Telegram $method failed: ${tgResponse.description}")
+        }
+        logger.debug { "← POST $method ok" }
+        return tgResponse.result
     }
 
     fun close() = http.close()
