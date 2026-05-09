@@ -37,15 +37,7 @@ BOT_TOKEN=<token> BOT_USERNAME=<username_without_@> \
   ./car-survey-tg-bot.kexe
 ```
 
-The binary must be run from a directory that contains the `db/` folder alongside it:
-
-```
-car-survey-tg-bot.kexe
-db/
-  migrations/
-    sqlite/   ← for SQLite
-    postgres/ ← for PostgreSQL
-```
+The SQLite database file (`bot.db`) is created in the working directory by default. Migrations run automatically on startup.
 
 ## Environment Variables
 
@@ -90,7 +82,7 @@ Multiple superadmins: `SUPERADMIN_IDS=123456789,987654321`
 ### 2. Add the bot to a group
 
 Grant the bot the following permissions:
-- **Delete messages** — to delete the `/checkin` message after 30 seconds
+- **Delete messages** *(optional)* — to delete the user's `/checkin` command after 30 seconds; the bot always deletes its own messages regardless of this permission
 - **Pin messages** — to pin the roll call announcement
 
 ### 3. Configure the chat
@@ -117,4 +109,4 @@ Grant the bot the following permissions:
 | `/start`   | Everyone    | Entry point for deep-link registration                      |
 | `/me`      | Everyone    | Profile: list of cars, edit, delete                         |
 | `/stats`   | Everyone    | Statistics (select model if multiple cars registered)       |
-| `/admin`   | Admin       | Control panel: roll calls, trims                            |
+| `/admin`   | Admin       | Control panel: roll calls, car models, modifications, cities (cities — superadmin only) |

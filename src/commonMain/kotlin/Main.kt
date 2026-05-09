@@ -13,12 +13,8 @@ import telegram.UpdateRouter
 
 fun main() = runBlocking {
     val config = Config()
-    val logLevel = when (config.logLevel.uppercase()) {
-        "DEBUG" -> LogLevel.DEBUG
-        "INFO"  -> LogLevel.INFO
-        "WARN"  -> LogLevel.WARN
-        "ERROR" -> LogLevel.ERROR
-        else    -> error("Unknown LOG_LEVEL '${config.logLevel}', expected: DEBUG, INFO, WARN, ERROR")
+    val logLevel = try {LogLevel.valueOf(config.logLevel.uppercase()) } catch(_: IllegalArgumentException) {
+        error("<b21ea41f> Unknown LOG_LEVEL '${config.logLevel}', expected: ${LogLevel.entries.joinToString(",")}")
     }
     LoggerFactory.install(
         LoggerConfig.Builder()
