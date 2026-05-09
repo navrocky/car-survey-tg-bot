@@ -6,8 +6,11 @@ import bot.Keyboards
 import dev.shivathapaa.logger.api.LoggerFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import telegram.InlineButton
+import telegram.InlineKeyboard
 import telegram.TgCallbackQuery
 import telegram.TgMessage
+import kotlin.time.Duration.Companion.milliseconds
 
 
 class SetupHandler(private val ctx: BotContext) {
@@ -21,43 +24,43 @@ class SetupHandler(private val ctx: BotContext) {
     suspend fun handleSetup(msg: TgMessage) {
         val chatId = msg.chat.id
         val userId = msg.from?.id ?: return
+        // Язык группы определён при setup; для самого сообщения в группе используем хранённый или fallback
+        val chat = ctx.chatRepo.findById(chatId)
+        val s = ctx.stringsFor(chat?.lang ?: msg.from.languageCode)
         logger.info { "<7f0d5b63> Setup initiated chat=$chatId user=$userId" }
         val url = "https://t.me/${ctx.config.botUsername}?start=setup_$chatId"
         val sent = ctx.tg.sendMessage(
             chatId = chatId,
-            text = "⚙️ Настройка — перейди в личку для привязки модели авто:",
-            markup = telegram.InlineKeyboard(
-                listOf(listOf(telegram.InlineButton(text = "⚙️ Открыть настройку", url = url)))
-            ),
+            text = s.setupOpenPrivatePrompt,
+            markup = InlineKeyboard(listOf(listOf(InlineButton(text = s.setupOpenPrivateBtn, url = url)))),
         )
         pendingSetupMsg[userId] = PendingSetup(chatId, msg.messageId, sent.messageId)
         ctx.scope.launch {
-            delay(ctx.config.msgDeleteDelaySec * 1000)
+            delay((ctx.config.msgDeleteDelaySec * 1000).milliseconds)
             pendingSetupMsg.remove(userId)?.let { deleteSetupMessages(it) }
         }
     }
 
-    // /start setup_<chatId> в личке
+    // /start setup_<chatId> в личке — язык берём у администратора
     suspend fun handleSetupStart(msg: TgMessage, targetChatId: Long) {
         val userId = msg.from?.id ?: return
+        val adminLang = msg.from.languageCode
+        val s = ctx.stringsFor(adminLang)
         pendingSetupMsg.remove(userId)?.let { deleteSetupMessages(it) }
         val chat = ctx.chatRepo.findById(targetChatId)
         val models = ctx.carModelRepo.findAll()
-        val chatTitle = chat?.let {
-            val model = ctx.carModelRepo.findById(it.carModelId)
-            "«${model?.name ?: "неизвестная модель"}»"
-        } ?: "«чат $targetChatId»"
 
         val text = if (chat != null) {
             val modelName = ctx.carModelRepo.findById(chat.carModelId)?.name ?: "?"
-            "⚙️ Чат сейчас привязан к <b>$modelName</b>.\nВыбери новую модель или добавь новую:"
+            s.setupCurrentModel(modelName)
         } else {
-            "⚙️ Настройка чата $chatTitle\nВыбери модель автомобиля:"
+            val chatTitle = ctx.chatDisplayTitle(targetChatId)
+            s.setupSelectModel(chatTitle)
         }
         ctx.tg.sendMessage(
             chatId = userId,
             text = text,
-            markup = Keyboards.modelList(models, targetChatId),
+            markup = Keyboards.modelList(models, targetChatId, s),
         )
     }
 
@@ -68,61 +71,63 @@ class SetupHandler(private val ctx: BotContext) {
             .onFailure { logger.warn(throwable = it) { "<5c2d8f41> Failed to delete setup prompt msg=${p.botMsgId} chat=${p.chatId}" } }
     }
 
-    // Callback: выбрана существующая модель
+    // Callback: выбрана существующая модель — сохраняем с языком администратора
     suspend fun onModelSelected(cb: TgCallbackQuery, modelId: Long, targetChatId: Long) {
         val userId = cb.from.id
+        val adminLang = cb.from.languageCode ?: "en"
+        val s = ctx.stringsFor(adminLang)
         val model = ctx.carModelRepo.findById(modelId) ?: return
-        val chat = ctx.chatRepo.findById(targetChatId)
-        val title = chat?.title
-        logger.info { "<2b8e4c91> Chat=$targetChatId linked to model=${model.name} by user=$userId" }
-        ctx.chatRepo.upsert(targetChatId, title, modelId)
+        val existingChat = ctx.chatRepo.findById(targetChatId)
+        val title = existingChat?.title?.takeIf { it.isNotBlank() }
+            ?: runCatching { ctx.tg.getChat(targetChatId).title }.getOrNull()
+        logger.info { "<2b8e4c91> Chat=$targetChatId linked to model=${model.name} by user=$userId lang=$adminLang title=$title" }
+        ctx.chatRepo.upsert(targetChatId, title, modelId, lang = adminLang)
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "✅ Чат привязан к <b>${model.name}</b>",
+            text = s.setupLinkedPrivate(model.name),
         )
-        ctx.tg.sendMessage(chatId = targetChatId, text = "✅ Чат настроен — <b>${model.name}</b>")
+        ctx.tg.sendMessage(chatId = targetChatId, text = ctx.stringsFor(adminLang).setupLinkedGroup(model.name))
     }
 
     // Callback: добавить новую модель
     suspend fun onNewModel(cb: TgCallbackQuery, targetChatId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         ctx.state.set(userId, BotStep.AwaitNewCarModel(targetChatId))
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "✏️ Введи название модели (например: <i>Haval H7</i>):",
+            text = s.setupTypeModelName,
         )
     }
 
     // Текстовый ввод названия новой модели
     suspend fun handleNewCarModelText(msg: TgMessage, targetChatId: Long) {
         val userId = msg.from?.id ?: return
+        val adminLang = msg.from.languageCode ?: "en"
+        val s = ctx.stringsFor(adminLang)
         val name = msg.text?.trim() ?: return
         ctx.state.clear(userId)
 
         val existing = ctx.carModelRepo.findByName(name)
         val modelId = existing?.id ?: ctx.carModelRepo.insert(name)
-        logger.info { "<a3d1f706> New car model '$name' (id=$modelId, existing=${existing != null}) linked to chat=$targetChatId by user=$userId" }
+        logger.info { "<a3d1f706> New car model '$name' (id=$modelId) linked to chat=$targetChatId by user=$userId lang=$adminLang" }
         val chat = ctx.chatRepo.findById(targetChatId)
-        ctx.chatRepo.upsert(targetChatId, chat?.title, modelId)
+        val title = chat?.title?.takeIf { it.isNotBlank() }
+            ?: runCatching { ctx.tg.getChat(targetChatId).title }.getOrNull()
+        ctx.chatRepo.upsert(targetChatId, title, modelId, lang = adminLang)
 
-        ctx.tg.sendMessage(
-            chatId = userId,
-            text = "✅ Модель <b>$name</b> добавлена и чат привязан.",
-        )
-        ctx.tg.sendMessage(chatId = targetChatId, text = "✅ Чат настроен — <b>$name</b>")
+        ctx.tg.sendMessage(chatId = userId, text = s.setupModelAdded(name))
+        ctx.tg.sendMessage(chatId = targetChatId, text = ctx.stringsFor(adminLang).setupLinkedGroup(name))
     }
 
     // Бот добавлен в группу
     suspend fun handleBotAdded(msg: TgMessage) {
-        ctx.tg.sendMessage(
-            chatId = msg.chat.id,
-            text = """Привет! Я бот для переклички владельцев авто 🚗
-Администратор, выполни /setup для привязки этого чата к модели.
-После настройки участники смогут регистрироваться командой /checkin.""",
-        )
+        // Для нового чата язык ещё не задан, используем язык добавившего участника или English
+        val s = ctx.stringsFor(msg.from?.languageCode)
+        ctx.tg.sendMessage(chatId = msg.chat.id, text = s.botAddedWelcome)
     }
 }

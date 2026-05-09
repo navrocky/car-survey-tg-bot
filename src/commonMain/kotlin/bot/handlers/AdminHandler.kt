@@ -12,32 +12,32 @@ import telegram.TgMessage
 class AdminHandler(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("AdminHandler")
 
-    // /admin в личке: верхнеуровневое меню
     suspend fun handleAdmin(msg: TgMessage) {
         val userId = msg.from?.id ?: return
+        val s = ctx.stringsFor(msg.from.languageCode)
         logger.debug { "<51f8a3c6> Admin panel requested user=$userId" }
         ctx.tg.sendMessage(
             chatId = userId,
-            text = "👤 Панель администратора:",
-            markup = Keyboards.adminTopMenu(ctx.isSuperAdmin(userId)),
+            text = s.adminPanel,
+            markup = Keyboards.adminTopMenu(ctx.isSuperAdmin(userId), s),
         )
     }
 
-    // Callback: вернуться в верхнеуровневое меню
     suspend fun onAdminTop(cb: TgCallbackQuery) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "👤 Панель администратора:",
-            markup = Keyboards.adminTopMenu(ctx.isSuperAdmin(userId)),
+            text = s.adminPanel,
+            markup = Keyboards.adminTopMenu(ctx.isSuperAdmin(userId), s),
         )
     }
 
-    // Callback: список групп
     suspend fun onMyGroups(cb: TgCallbackQuery) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val allChats = ctx.chatRepo.findAll()
         val adminChats = allChats.filter { chat ->
             runCatching { ctx.tg.getChatMember(chat.id, userId).isAdmin }.getOrDefault(false)
@@ -47,115 +47,153 @@ class AdminHandler(private val ctx: BotContext) {
             ctx.tg.editMessageText(
                 chatId = userId,
                 messageId = cb.message!!.messageId,
-                text = "⚠️ Ты не являешься администратором ни одного настроенного чата.\n" +
-                    "Добавь бота в группу и выполни /setup.",
-                markup = Keyboards.adminTopMenu(ctx.isSuperAdmin(userId)),
+                text = s.noAdminChats,
+                markup = Keyboards.adminTopMenu(ctx.isSuperAdmin(userId), s),
             )
             return
         }
         val pairs = adminChats.map { chat ->
             val model = ctx.carModelRepo.findById(chat.carModelId)
-            chat.id to "${chat.title ?: "Чат ${chat.id}"} (${model?.name ?: "?"})"
+            val displayTitle = chat.title?.takeIf { it.isNotBlank() }
+                ?: runCatching { ctx.tg.getChat(chat.id).title }.getOrNull()
+                ?: "${chat.id}"
+            chat.id to "$displayTitle (${model?.name ?: "?"})"
         }
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "🚗 Твои группы — выбери для управления:",
-            markup = Keyboards.chatList(pairs),
+            text = s.chooseGroup,
+            markup = Keyboards.chatList(pairs, s),
         )
     }
 
-    // Callback: admin выбрал группу
     suspend fun onChatSelected(cb: TgCallbackQuery, chatId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val chat = ctx.chatRepo.findById(chatId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Чат не найден"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.chatNotFound); return
         }
         val model = ctx.carModelRepo.findById(chat.carModelId)
         val activeRollCall = ctx.rollCallRepo.findActive(chatId)
-        val rollCallStatus = if (activeRollCall != null) " (перекличка активна)" else ""
+        ctx.tg.answerCallbackQuery(cb.id)
+        val displayTitle = chat.title?.takeIf { it.isNotBlank() } ?: ctx.chatDisplayTitle(chatId)
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = s.chatInfo(displayTitle, model?.name ?: "?", activeRollCall != null),
+            markup = Keyboards.adminChatMenu(chatId, s),
+        )
+    }
+
+    // ── Язык группы ──────────────────────────────────────────────────────────
+
+    suspend fun onChatLang(cb: TgCallbackQuery, chatId: Long) {
+        val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
+        val chat = ctx.chatRepo.findById(chatId) ?: run {
+            ctx.tg.answerCallbackQuery(cb.id, s.chatNotFound); return
+        }
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "<b>${chat.title ?: "Чат"}</b> — ${model?.name ?: "?"}$rollCallStatus",
-            markup = Keyboards.adminChatMenu(chatId),
+            text = s.langCurrent(chat.lang),
+            markup = Keyboards.langMenu(chatId, s),
         )
     }
 
-    // Callback: начать перекличку
+    suspend fun onChatLangSet(cb: TgCallbackQuery, lang: String, chatId: Long) {
+        val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
+        ctx.chatRepo.updateLang(chatId, lang)
+        logger.info { "<b4c1d092> Chat lang changed chatId=$chatId lang=$lang by user=$userId" }
+        ctx.tg.answerCallbackQuery(cb.id, s.langChanged(lang))
+        // Вернуться в меню чата на обновлённом языке группы
+        val chat = ctx.chatRepo.findById(chatId) ?: return
+        val model = ctx.carModelRepo.findById(chat.carModelId)
+        val activeRollCall = ctx.rollCallRepo.findActive(chatId)
+        val displayTitle = chat.title?.takeIf { it.isNotBlank() } ?: ctx.chatDisplayTitle(chatId)
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = s.chatInfo(displayTitle, model?.name ?: "?", activeRollCall != null),
+            markup = Keyboards.adminChatMenu(chatId, s),
+        )
+    }
+
+    // ── Перекличка ───────────────────────────────────────────────────────────
+
     suspend fun onRollCall(cb: TgCallbackQuery, chatId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val existing = ctx.rollCallRepo.findActive(chatId)
         if (existing != null) {
-            ctx.tg.answerCallbackQuery(cb.id, "⚠️ Перекличка уже активна!", showAlert = true)
+            ctx.tg.answerCallbackQuery(cb.id, s.rollCallAlreadyActive, showAlert = true)
             ctx.tg.editMessageText(
                 chatId = userId,
                 messageId = cb.message!!.messageId,
-                text = "Перекличка уже активна. Завершить и начать новую?",
-                markup = InlineKeyboard(listOf(
-                    listOf(
-                        InlineButton("✅ Завершить и начать", callbackData = "rollcall_restart:$chatId"),
-                        InlineButton("❌ Отмена", callbackData = "admin_chat:$chatId"),
-                    ),
-                )),
+                text = s.confirmRestartRollCall,
+                markup = InlineKeyboard(listOf(listOf(
+                    InlineButton(s.btnRestartRollCall, callbackData = "rollcall_restart:$chatId"),
+                    InlineButton(s.btnCancel, callbackData = "admin_chat:$chatId"),
+                ))),
             )
             return
         }
         ctx.tg.answerCallbackQuery(cb.id)
-        startRollCall(userId, cb.message!!.messageId, chatId)
+        startRollCall(cb, chatId)
     }
 
-    // Callback: перезапуск переклички
     suspend fun onRollCallRestart(cb: TgCallbackQuery, chatId: Long) {
-        val userId = cb.from.id
         val existing = ctx.rollCallRepo.findActive(chatId)
         if (existing != null) {
+            val chat = ctx.chatRepo.findById(chatId)
+            val sGroup = ctx.stringsFor(chat?.lang)
             existing.messageId?.let { msgId ->
-                runCatching { ctx.tg.editMessageText(chatId, msgId, "📋 Перекличка завершена ✓") }
+                runCatching { ctx.tg.editMessageText(chatId, msgId, sGroup.rollCallEndedShort) }
                 runCatching { ctx.tg.unpinChatMessage(chatId, msgId) }
             }
             ctx.rollCallRepo.close(existing.id)
         }
         ctx.tg.answerCallbackQuery(cb.id)
-        startRollCall(userId, cb.message!!.messageId, chatId)
+        startRollCall(cb, chatId)
     }
 
-    private suspend fun startRollCall(adminPrivateChatId: Long, editMessageId: Int, chatId: Long) {
+    private suspend fun startRollCall(cb: TgCallbackQuery, chatId: Long) {
+        val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val chat = ctx.chatRepo.findById(chatId) ?: return
         val model = ctx.carModelRepo.findById(chat.carModelId)
-        val modelName = model?.name ?: "автомобиль"
-        logger.info { "<8e1b4d92> Roll call started chat=$chatId model=$modelName" }
+        val sGroup = ctx.stringsFor(chat.lang)
+        logger.info { "<8e1b4d92> Roll call started chat=$chatId model=${model?.name}" }
         val rollCallId = ctx.rollCallRepo.create(chatId)
 
-        val rollCallMsg = ctx.tg.sendMessage(
-            chatId = chatId,
-            text = "📋 <b>Перекличка владельцев $modelName!</b>\n\n" +
-                "Напиши /checkin чтобы зарегистрировать свой автомобиль.",
-        )
+        val rollCallMsg = ctx.tg.sendMessage(chatId = chatId, text = sGroup.rollCallMessage(model?.name ?: ""))
         ctx.rollCallRepo.setMessageId(rollCallId, rollCallMsg.messageId)
         runCatching { ctx.tg.pinChatMessage(chatId, rollCallMsg.messageId) }
 
         ctx.tg.editMessageText(
-            chatId = adminPrivateChatId,
-            messageId = editMessageId,
-            text = "✅ Перекличка запущена! Сообщение закреплено в группе.",
-            markup = Keyboards.adminChatMenu(chatId),
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = s.rollCallStarted,
+            markup = Keyboards.adminChatMenu(chatId, s),
         )
     }
 
-    // Callback: завершить перекличку
     suspend fun onEndRollCall(cb: TgCallbackQuery, chatId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val existing = ctx.rollCallRepo.findActive(chatId)
         if (existing == null) {
-            ctx.tg.answerCallbackQuery(cb.id, "Нет активной переклички.", showAlert = true)
+            ctx.tg.answerCallbackQuery(cb.id, s.noActiveRollCall, showAlert = true)
             return
         }
+        val chat = ctx.chatRepo.findById(chatId)
+        val sGroup = ctx.stringsFor(chat?.lang)
         existing.messageId?.let { msgId ->
-            val count = ctx.ownerRepo.countByModel(ctx.chatRepo.findById(chatId)!!.carModelId)
+            val count = ctx.ownerRepo.countByModel(chat!!.carModelId)
             logger.info { "<0a6f3c57> Roll call ended chat=$chatId total=$count participants" }
-            runCatching { ctx.tg.editMessageText(chatId, msgId, "📋 Перекличка завершена ✓\nВсего: $count участников.") }
+            runCatching { ctx.tg.editMessageText(chatId, msgId, sGroup.rollCallEndedWithCount(count)) }
             runCatching { ctx.tg.unpinChatMessage(chatId, msgId) }
         }
         ctx.rollCallRepo.close(existing.id)
@@ -163,16 +201,16 @@ class AdminHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "✅ Перекличка завершена.",
-            markup = Keyboards.adminChatMenu(chatId),
+            text = s.rollCallEndedPrivate,
+            markup = Keyboards.adminChatMenu(chatId, s),
         )
     }
 
-    // ───────── Комплектации ─────────
+    // ── Комплектации ─────────────────────────────────────────────────────────
 
-    // Callback: меню управления комплектациями — список как кнопки
     suspend fun onModsMenu(cb: TgCallbackQuery, chatId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val chat = ctx.chatRepo.findById(chatId) ?: return
         val model = ctx.carModelRepo.findById(chat.carModelId)
         val mods = ctx.modRepo.findByModel(chat.carModelId)
@@ -180,16 +218,16 @@ class AdminHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "⚙️ Комплектации <b>${model?.name ?: "?"}</b>:",
-            markup = Keyboards.modsMenu(mods, chatId),
+            text = s.modsHeader(model?.name ?: "?"),
+            markup = Keyboards.modsMenu(mods, chatId, s),
         )
     }
 
-    // Callback: выбрана конкретная комплектация → показать действия
     suspend fun onModAction(cb: TgCallbackQuery, chatId: Long, modId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val mod = ctx.modRepo.findById(modId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Комплектация не найдена"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.modNotFound); return
         }
         val ownersCount = ctx.ownerRepo.countByModification(modId)
         val canEdit = ctx.isSuperAdmin(userId) || ownersCount == 0L
@@ -197,33 +235,33 @@ class AdminHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "⚙️ <b>${mod.name}</b>\nВладельцев с этой комплектацией: $ownersCount",
-            markup = Keyboards.modActions(chatId, modId, canEdit),
+            text = s.modInfo(mod.name, ownersCount),
+            markup = Keyboards.modActions(chatId, modId, canEdit, s),
         )
     }
 
-    // Callback: добавить комплектацию
     suspend fun onModAdd(cb: TgCallbackQuery, chatId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val chat = ctx.chatRepo.findById(chatId) ?: return
         ctx.state.set(userId, BotStep.AwaitNewModName(chat.carModelId, chatId))
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "✏️ Введи название новой комплектации:",
+            text = s.typeNewModName,
         )
     }
 
-    // Callback: переименовать комплектацию
     suspend fun onModRename(cb: TgCallbackQuery, chatId: Long, modId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val mod = ctx.modRepo.findById(modId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Комплектация не найдена"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.modNotFound); return
         }
         val ownersCount = ctx.ownerRepo.countByModification(modId)
         if (!ctx.isSuperAdmin(userId) && ownersCount > 0) {
-            ctx.tg.answerCallbackQuery(cb.id, "🔒 Комплектация используется — только суперадмин", showAlert = true)
+            ctx.tg.answerCallbackQuery(cb.id, s.modLockedSuperadmin, showAlert = true)
             return
         }
         val chat = ctx.chatRepo.findById(chatId) ?: return
@@ -232,68 +270,65 @@ class AdminHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "✏️ Введи новое название для <b>${mod.name}</b>:",
+            text = s.typeRenameModName(mod.name),
         )
     }
 
-    // Callback: удалить комплектацию
     suspend fun onModDel(cb: TgCallbackQuery, chatId: Long, modId: Long) {
+        val s = ctx.stringsFor(cb.from.languageCode)
         val mod = ctx.modRepo.findById(modId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Комплектация не найдена"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.modNotFound); return
         }
         val ownersCount = ctx.ownerRepo.countByModification(modId)
         if (!ctx.isSuperAdmin(cb.from.id) && ownersCount > 0) {
-            ctx.tg.answerCallbackQuery(cb.id, "🔒 Комплектация используется — только суперадмин может удалить", showAlert = true)
+            ctx.tg.answerCallbackQuery(cb.id, s.modDeletedSuperadminOnly, showAlert = true)
             return
         }
         logger.info { "<4e9c1a30> Modification deleted by user=${cb.from.id} modId=$modId name=${mod.name} chat=$chatId owners=$ownersCount" }
         ctx.modRepo.delete(modId)
-        ctx.tg.answerCallbackQuery(cb.id, "Удалено ✓")
+        ctx.tg.answerCallbackQuery(cb.id, s.deleted)
         onModsMenu(cb, chatId)
     }
 
-    // Текстовый ввод: новое название комплектации (rename)
-    suspend fun handleModRenameText(msg: TgMessage, modId: Long, carModelId: Long, chatId: Long) {
+    suspend fun handleModRenameText(msg: TgMessage, modId: Long) {
         val userId = msg.from?.id ?: return
+        val s = ctx.stringsFor(msg.from.languageCode)
         val name = msg.text?.trim() ?: return
         logger.info { "<b3d8f012> Modification renamed id=$modId new_name=$name by user=$userId" }
         ctx.modRepo.rename(modId, name)
-        ctx.tg.sendMessage(chatId = userId, text = "✅ Комплектация переименована в <b>$name</b>.")
+        ctx.tg.sendMessage(chatId = userId, text = s.modRenamed(name))
     }
 
-    // Текстовый ввод: название новой комплектации
-    suspend fun handleNewModNameText(msg: TgMessage, carModelId: Long, chatId: Long) {
+    suspend fun handleNewModNameText(msg: TgMessage, carModelId: Long) {
         val userId = msg.from?.id ?: return
+        val s = ctx.stringsFor(msg.from.languageCode)
         val name = msg.text?.trim() ?: return
         logger.info { "<d7b2e894> New modification added by user=$userId model=$carModelId name=$name" }
         ctx.modRepo.insert(carModelId, name)
         val model = ctx.carModelRepo.findById(carModelId)
-        ctx.tg.sendMessage(
-            chatId = userId,
-            text = "✅ Комплектация <b>$name</b> добавлена для ${model?.name ?: "?"}.",
-        )
+        ctx.tg.sendMessage(chatId = userId, text = s.modAdded(name, model?.name ?: "?"))
     }
 
-    // ───────── Модели авто ─────────
+    // ── Модели авто ──────────────────────────────────────────────────────────
 
-    // Callback: список моделей авто
     suspend fun onCarModelsMenu(cb: TgCallbackQuery) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val models = ctx.carModelRepo.findAll()
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "📋 Модели авто (${models.size}):",
-            markup = Keyboards.carModelList(models),
+            text = s.modelsHeader(models.size),
+            markup = Keyboards.carModelList(models, s),
         )
     }
 
-    // Callback: действия с конкретной моделью
     suspend fun onCarModelActions(cb: TgCallbackQuery, modelId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val model = ctx.carModelRepo.findById(modelId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Модель не найдена"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.modelNotFound); return
         }
         val chatsCount = ctx.chatRepo.findAll().count { it.carModelId == modelId }
         val ownersCount = ctx.ownerRepo.countByModel(modelId)
@@ -302,33 +337,33 @@ class AdminHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "🚗 <b>${model.name}</b>\nЧатов: $chatsCount | Владельцев: $ownersCount",
-            markup = Keyboards.carModelActions(modelId, canEdit),
+            text = s.modelInfo(model.name, chatsCount, ownersCount),
+            markup = Keyboards.carModelActions(modelId, canEdit, s),
         )
     }
 
-    // Callback: добавить новую модель (глобально, без привязки к чату)
     suspend fun onCarModelAdd(cb: TgCallbackQuery) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         ctx.state.set(userId, BotStep.AwaitNewCarModelAdmin)
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "✏️ Введи название новой модели (например: <i>Haval H7</i>):",
+            text = s.typeNewModelName,
         )
     }
 
-    // Callback: переименовать модель
     suspend fun onCarModelRename(cb: TgCallbackQuery, modelId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         val model = ctx.carModelRepo.findById(modelId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Модель не найдена"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.modelNotFound); return
         }
         val chatsCount = ctx.chatRepo.findAll().count { it.carModelId == modelId }
         val ownersCount = ctx.ownerRepo.countByModel(modelId)
         if (!ctx.isSuperAdmin(userId) && (chatsCount > 0 || ownersCount > 0)) {
-            ctx.tg.answerCallbackQuery(cb.id, "🔒 Модель используется — только суперадмин", showAlert = true)
+            ctx.tg.answerCallbackQuery(cb.id, s.modelLockedSuperadmin, showAlert = true)
             return
         }
         ctx.state.set(userId, BotStep.AwaitRenameCarModel(modelId))
@@ -336,141 +371,137 @@ class AdminHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "✏️ Введи новое название для <b>${model.name}</b>:",
+            text = s.typeRenameModelName(model.name),
         )
     }
 
-    // Callback: удалить модель
     suspend fun onCarModelDel(cb: TgCallbackQuery, modelId: Long) {
+        val s = ctx.stringsFor(cb.from.languageCode)
         val model = ctx.carModelRepo.findById(modelId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Модель не найдена"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.modelNotFound); return
         }
         val chatsCount = ctx.chatRepo.findAll().count { it.carModelId == modelId }
         val ownersCount = ctx.ownerRepo.countByModel(modelId)
         if (!ctx.isSuperAdmin(cb.from.id) && (chatsCount > 0 || ownersCount > 0)) {
-            ctx.tg.answerCallbackQuery(
-                cb.id,
-                "🔒 Нельзя удалить: модель используется ($chatsCount чатов, $ownersCount владельцев)",
-                showAlert = true,
-            )
+            ctx.tg.answerCallbackQuery(cb.id, s.modelInUseCannotDelete(chatsCount, ownersCount), showAlert = true)
             return
         }
-        logger.info { "<f3a9e201> Car model deleted id=$modelId name=${model.name} by user=${cb.from.id} chats=$chatsCount owners=$ownersCount" }
+        logger.info { "<f3a9e201> Car model deleted id=$modelId name=${model.name} by user=${cb.from.id}" }
         ctx.carModelRepo.delete(modelId)
-        ctx.tg.answerCallbackQuery(cb.id, "Удалено ✓")
+        ctx.tg.answerCallbackQuery(cb.id, s.deleted)
         onCarModelsMenu(cb)
     }
 
-    // Текстовый ввод: название новой модели (из admin-панели, без привязки к чату)
     suspend fun handleNewCarModelAdminText(msg: TgMessage) {
         val userId = msg.from?.id ?: return
+        val s = ctx.stringsFor(msg.from.languageCode)
         val name = msg.text?.trim() ?: return
         val existing = ctx.carModelRepo.findByName(name)
         if (existing != null) {
-            ctx.tg.sendMessage(chatId = userId, text = "⚠️ Модель <b>$name</b> уже существует.")
+            ctx.tg.sendMessage(chatId = userId, text = s.modelAlreadyExists(name))
             return
         }
         val modelId = ctx.carModelRepo.insert(name)
         logger.info { "<c7d4b891> Car model created id=$modelId name=$name by user=$userId" }
-        ctx.tg.sendMessage(chatId = userId, text = "✅ Модель <b>$name</b> добавлена.")
+        ctx.tg.sendMessage(chatId = userId, text = s.modelAdded(name))
     }
 
-    // Текстовый ввод: новое название для переименования модели
     suspend fun handleRenameCarModelText(msg: TgMessage, modelId: Long) {
         val userId = msg.from?.id ?: return
+        val s = ctx.stringsFor(msg.from.languageCode)
         val name = msg.text?.trim() ?: return
         val existing = ctx.carModelRepo.findByName(name)
         if (existing != null && existing.id != modelId) {
-            ctx.tg.sendMessage(chatId = userId, text = "⚠️ Модель с названием <b>$name</b> уже существует.")
+            ctx.tg.sendMessage(chatId = userId, text = s.modelAlreadyExists(name))
             return
         }
         ctx.carModelRepo.rename(modelId, name)
         logger.info { "<a1b2c3d4> Car model renamed id=$modelId new_name=$name by user=$userId" }
-        ctx.tg.sendMessage(chatId = userId, text = "✅ Модель переименована в <b>$name</b>.")
+        ctx.tg.sendMessage(chatId = userId, text = s.modelRenamed(name))
     }
 
-    // ───────── Города (только суперадмин) ─────────
+    // ── Города (суперадмин) ──────────────────────────────────────────────────
 
-    // Callback: список городов
     suspend fun onCitiesMenu(cb: TgCallbackQuery) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         if (!ctx.isSuperAdmin(userId)) {
-            ctx.tg.answerCallbackQuery(cb.id, "⛔ Только суперадмин", showAlert = true); return
+            ctx.tg.answerCallbackQuery(cb.id, s.superadminOnly, showAlert = true); return
         }
         val cities = ctx.cityRepo.findAll()
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "🏙 Города (${cities.size}):",
-            markup = Keyboards.adminCityList(cities),
+            text = s.citiesHeader(cities.size),
+            markup = Keyboards.adminCityList(cities, s),
         )
     }
 
-    // Callback: действия с конкретным городом
     suspend fun onCityActions(cb: TgCallbackQuery, cityId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         if (!ctx.isSuperAdmin(userId)) {
-            ctx.tg.answerCallbackQuery(cb.id, "⛔ Только суперадмин", showAlert = true); return
+            ctx.tg.answerCallbackQuery(cb.id, s.superadminOnly, showAlert = true); return
         }
         val city = ctx.cityRepo.findById(cityId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Город не найден"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.cityNotFound); return
         }
         val ownersCount = ctx.ownerRepo.countByCity(cityId)
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "🏙 <b>${city.name}</b>\nВладельцев из этого города: $ownersCount",
-            markup = Keyboards.adminCityActions(cityId),
+            text = s.cityInfo(city.name, ownersCount),
+            markup = Keyboards.adminCityActions(cityId, s),
         )
     }
 
-    // Callback: переименовать город
     suspend fun onCityRename(cb: TgCallbackQuery, cityId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         if (!ctx.isSuperAdmin(userId)) {
-            ctx.tg.answerCallbackQuery(cb.id, "⛔ Только суперадмин", showAlert = true); return
+            ctx.tg.answerCallbackQuery(cb.id, s.superadminOnly, showAlert = true); return
         }
         val city = ctx.cityRepo.findById(cityId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Город не найден"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.cityNotFound); return
         }
         ctx.state.set(userId, BotStep.AwaitRenameCity(cityId))
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "✏️ Введи новое название для города <b>${city.name}</b>:",
+            text = s.typeRenameCityName(city.name),
         )
     }
 
-    // Callback: удалить город (каскад в БД убивает чекины)
     suspend fun onCityDel(cb: TgCallbackQuery, cityId: Long) {
         val userId = cb.from.id
+        val s = ctx.stringsFor(cb.from.languageCode)
         if (!ctx.isSuperAdmin(userId)) {
-            ctx.tg.answerCallbackQuery(cb.id, "⛔ Только суперадмин", showAlert = true); return
+            ctx.tg.answerCallbackQuery(cb.id, s.superadminOnly, showAlert = true); return
         }
         val city = ctx.cityRepo.findById(cityId) ?: run {
-            ctx.tg.answerCallbackQuery(cb.id, "Город не найден"); return
+            ctx.tg.answerCallbackQuery(cb.id, s.cityNotFound); return
         }
         val ownersCount = ctx.ownerRepo.countByCity(cityId)
         logger.info { "<e9f7c042> City deleted id=$cityId name=${city.name} by user=$userId owners=$ownersCount" }
         ctx.cityRepo.delete(cityId)
-        ctx.tg.answerCallbackQuery(cb.id, "Удалено ✓ (чекины: $ownersCount)")
+        ctx.tg.answerCallbackQuery(cb.id, s.cityDeleted(ownersCount))
         onCitiesMenu(cb)
     }
 
-    // Текстовый ввод: новое название города
     suspend fun handleCityRenameText(msg: TgMessage, cityId: Long) {
         val userId = msg.from?.id ?: return
+        val s = ctx.stringsFor(msg.from.languageCode)
         val name = msg.text?.trim() ?: return
         val existing = ctx.cityRepo.findByName(name)
         if (existing != null && existing.id != cityId) {
-            ctx.tg.sendMessage(chatId = userId, text = "⚠️ Город <b>$name</b> уже существует.")
+            ctx.tg.sendMessage(chatId = userId, text = s.cityAlreadyExists(name))
             return
         }
         ctx.cityRepo.rename(cityId, name)
         logger.info { "<d2e8f193> City renamed id=$cityId new_name=$name by user=$userId" }
-        ctx.tg.sendMessage(chatId = userId, text = "✅ Город переименован в <b>$name</b>.")
+        ctx.tg.sendMessage(chatId = userId, text = s.cityRenamed(name))
     }
 }

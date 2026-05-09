@@ -6,7 +6,7 @@ data class Modification(val id: Long, val carModelId: Long, val name: String)
 
 data class City(val id: Long, val name: String)
 
-data class Chat(val id: Long, val title: String?, val carModelId: Long)
+data class Chat(val id: Long, val title: String?, val carModelId: Long, val lang: String)
 
 data class Owner(
     val id: Long,

@@ -65,6 +65,12 @@ private val postgresMigrations: List<MigrationFile> = listOf(
         ALTER TABLE roll_calls ADD CONSTRAINT roll_calls_chat_id_fkey FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE;
         """.trimIndent(),
     ),
+    MigrationFile(
+        "003_lang.sql",
+        """
+        ALTER TABLE chats ADD COLUMN lang TEXT NOT NULL DEFAULT 'en';
+        """.trimIndent(),
+    ),
 )
 
 private val sqliteMigrations: List<MigrationFile> = listOf(
@@ -159,6 +165,12 @@ private val sqliteMigrations: List<MigrationFile> = listOf(
         ALTER TABLE roll_calls_new RENAME TO roll_calls;
 
         PRAGMA foreign_keys = ON;
+        """.trimIndent(),
+    ),
+    MigrationFile(
+        "003_lang.sql",
+        """
+        ALTER TABLE chats ADD COLUMN lang TEXT NOT NULL DEFAULT 'en';
         """.trimIndent(),
     ),
 )

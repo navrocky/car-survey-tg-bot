@@ -41,6 +41,7 @@ data class TgUser(
     @SerialName("first_name") val firstName: String,
     @SerialName("last_name") val lastName: String? = null,
     val username: String? = null,
+    @SerialName("language_code") val languageCode: String? = null,
 ) {
     val displayName: String get() = listOfNotNull(firstName, lastName).joinToString(" ")
     val mention: String get() = if (username != null) "@$username" else displayName

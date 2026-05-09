@@ -115,6 +115,12 @@ class TelegramClient(token: String) {
         }
     }
 
+    suspend fun getChat(chatId: Long): TgChat {
+        return post<TgChat>("getChat") {
+            put("chat_id", chatId)
+        }
+    }
+
     suspend fun getChatMember(chatId: Long, userId: Long): TgChatMember {
         return post<TgChatMember>("getChatMember") {
             put("chat_id", chatId)

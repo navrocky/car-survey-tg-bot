@@ -11,13 +11,12 @@ class UpdateRouter(private val ctx: BotContext) {
         val msg = update.message
         val cb  = update.callbackQuery
         when {
-            cb  != null              -> handleCallback(cb)
+            cb  != null                    -> handleCallback(cb)
             msg != null && msg.isGroup()   -> handleGroupMessage(msg)
             msg != null && msg.isPrivate() -> handlePrivateMessage(msg)
         }
     }
 
-    // Группа: только /setup, /checkin, /stats + приветствие при добавлении бота
     private suspend fun handleGroupMessage(msg: TgMessage) {
         msg.newChatMembers?.let { members ->
             if (members.any { it.id == ctx.botId }) {
@@ -35,7 +34,6 @@ class UpdateRouter(private val ctx: BotContext) {
         }
     }
 
-    // Личка: команды + state-based текст
     private suspend fun handlePrivateMessage(msg: TgMessage) {
         val cmd = msg.commandName()
         if (cmd != null) {
@@ -52,7 +50,6 @@ class UpdateRouter(private val ctx: BotContext) {
         }
     }
 
-    // Callbacks: обрабатываются независимо от типа чата
     private suspend fun handleCallback(cb: TgCallbackQuery) {
         val data = cb.data ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val parts = data.split(":")
@@ -99,22 +96,22 @@ class UpdateRouter(private val ctx: BotContext) {
                 }
             }
 
+            // Регистрация — назад
+            "reg_back_mod"   -> ctx.survey.onRegBackToMod(cb)
+
             // Profile
             "edit_mod"         -> ctx.profile.onEditMod(cb, long(1))
             "edit_mod_cancel"  -> ctx.profile.onEditModCancel(cb, long(1))
             "edit_city"        -> ctx.profile.onEditCity(cb, long(1))
             "edit_city_cancel" -> ctx.profile.onEditCityCancel(cb, long(1))
-            "rm_car"         -> ctx.profile.onRemoveCar(cb, long(1))
-            "rm_car_ok"      -> ctx.profile.onRemoveCarConfirm(cb, long(1))
-            "rm_car_cancel"  -> ctx.profile.onRemoveCarCancel(cb, long(1))
-            "me"             -> ctx.profile.handleMeForUser(cb.from.id, cb.id)
+            "rm_car"           -> ctx.profile.onRemoveCar(cb, long(1))
+            "rm_car_ok"        -> ctx.profile.onRemoveCarConfirm(cb, long(1))
+            "rm_car_cancel"    -> ctx.profile.onRemoveCarCancel(cb, long(1))
+            "me"               -> ctx.profile.handleMeForUser(cb.from.id, cb.id, cb.from.languageCode)
 
             // Setup
             "model_select"   -> ctx.setup.onModelSelected(cb, long(1), long(2))
             "model_new"      -> ctx.setup.onNewModel(cb, long(1))
-
-            // Регистрация — кнопка назад
-            "reg_back_mod"   -> ctx.survey.onRegBackToMod(cb)
 
             // Admin — верхний уровень
             "admin_top"      -> ctx.admin.onAdminTop(cb)
@@ -132,6 +129,10 @@ class UpdateRouter(private val ctx: BotContext) {
             "rollcall"            -> ctx.admin.onRollCall(cb, long(1))
             "rollcall_restart"    -> ctx.admin.onRollCallRestart(cb, long(1))
             "endrollcall"         -> ctx.admin.onEndRollCall(cb, long(1))
+
+            // Admin — язык группы
+            "chat_lang"           -> ctx.admin.onChatLang(cb, long(1))
+            "chat_lang_set"       -> ctx.admin.onChatLangSet(cb, parts.getOrNull(1) ?: "en", long(2))
 
             // Admin — комплектации
             "mods_menu"      -> ctx.admin.onModsMenu(cb, long(1))
@@ -152,17 +153,15 @@ class UpdateRouter(private val ctx: BotContext) {
             "stats_inline"    -> {
                 val owners = ctx.ownerRepo.findAllByUser(cb.from.id)
                 if (owners.size == 1) ctx.stats.onModelSelected(cb, owners.first().carModelId)
-                else ctx.tg.answerCallbackQuery(cb.id, "Используй /stats")
+                else ctx.tg.answerCallbackQuery(cb.id, ctx.stringsFor(cb.from.languageCode).chooseModelForStats)
             }
             "stats_admin"     -> {
                 val chat = ctx.chatRepo.findById(long(1)) ?: return
                 ctx.stats.onModelSelected(cb, chat.carModelId)
             }
 
-            // Заглушка для заблокированных кнопок
-            "noop"           -> ctx.tg.answerCallbackQuery(cb.id)
-
-            else -> ctx.tg.answerCallbackQuery(cb.id)
+            "noop"  -> ctx.tg.answerCallbackQuery(cb.id)
+            else    -> ctx.tg.answerCallbackQuery(cb.id)
         }
     }
 }

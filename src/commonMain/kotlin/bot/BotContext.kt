@@ -31,4 +31,16 @@ class BotContext(
     val stats    = StatsHandler(this)
 
     fun isSuperAdmin(userId: Long) = config.superadminIds.contains(userId)
+
+    fun stringsFor(languageCode: String?): Strings =
+        if (languageCode?.lowercase()?.startsWith("ru") == true) RuStrings else EnStrings
+
+    // Возвращает "Название (ID)" или "ID" если название недоступно.
+    // Сначала смотрит в БД, потом спрашивает Telegram API.
+    suspend fun chatDisplayTitle(chatId: Long): String {
+        val stored = chatRepo.findById(chatId)?.title
+        if (!stored.isNullOrBlank()) return "$stored ($chatId)"
+        val fromApi = runCatching { tg.getChat(chatId).title }.getOrNull()
+        return if (!fromApi.isNullOrBlank()) "$fromApi ($chatId)" else "$chatId"
+    }
 }
