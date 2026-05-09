@@ -63,7 +63,7 @@ class SetupHandler(private val ctx: BotContext) {
 
     private suspend fun deleteSetupMessages(p: PendingSetup) {
         runCatching { ctx.tg.deleteMessage(p.chatId, p.cmdMsgId) }
-            .onFailure { logger.warn(throwable = it) { "<3a1b9e72> Failed to delete /setup cmd msg=${p.cmdMsgId} chat=${p.chatId}" } }
+            .onFailure { logger.debug { "<3a1b9e72> Cannot delete /setup cmd msg=${p.cmdMsgId} chat=${p.chatId} (no permission)" } }
         runCatching { ctx.tg.deleteMessage(p.chatId, p.botMsgId) }
             .onFailure { logger.warn(throwable = it) { "<5c2d8f41> Failed to delete setup prompt msg=${p.botMsgId} chat=${p.chatId}" } }
     }

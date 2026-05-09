@@ -56,8 +56,10 @@ class CheckinHandler(private val ctx: BotContext) {
     }
 
     private suspend fun deleteCheckinMessages(p: PendingCheckin) {
+        // Удаление команды пользователя требует прав — ошибка ожидаема, логируем как debug
         runCatching { ctx.tg.deleteMessage(p.chatId, p.cmdMsgId) }
-            .onFailure { logger.warn(throwable = it) { "<b3e1a920> Failed to delete /checkin cmd msg=${p.cmdMsgId} chat=${p.chatId}" } }
+            .onFailure { logger.debug { "<b3e1a920> Cannot delete /checkin cmd msg=${p.cmdMsgId} chat=${p.chatId} (no permission)" } }
+        // Свои сообщения бот удаляет всегда без прав — ошибка здесь неожиданна
         runCatching { ctx.tg.deleteMessage(p.chatId, p.botMsgId) }
             .onFailure { logger.warn(throwable = it) { "<d4f2c031> Failed to delete checkin reply msg=${p.botMsgId} chat=${p.chatId}" } }
     }
