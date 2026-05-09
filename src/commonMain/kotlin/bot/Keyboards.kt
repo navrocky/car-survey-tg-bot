@@ -33,8 +33,8 @@ object Keyboards {
         return InlineKeyboard(rows)
     }
 
-    fun topCities(cities: List<City>, backCallbackData: String? = null): InlineKeyboard {
-        val rows = cities.map { listOf(InlineButton(it.name, callbackData = "city:${it.id}")) }.toMutableList()
+    fun topCities(cities: List<repo.CityWithCount>, backCallbackData: String? = null): InlineKeyboard {
+        val rows = cities.map { listOf(InlineButton("${it.name} (${it.count})", callbackData = "city:${it.id}")) }.toMutableList()
         rows += listOf(InlineButton("✏️ Другой город", callbackData = "city_manual:0"))
         if (backCallbackData != null) {
             rows += listOf(InlineButton("⬅️ Назад", callbackData = backCallbackData))

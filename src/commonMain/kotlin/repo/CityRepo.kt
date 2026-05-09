@@ -24,17 +24,23 @@ class CityRepo(private val db: Driver) {
             Mapper,
         ).getOrThrow()
 
-    suspend fun topByModel(carModelId: Long, limit: Int = 3): List<City> =
+    suspend fun topByModel(carModelId: Long, limit: Int = 10): List<CityWithCount> =
         db.fetchAll(
             Statement.create(
-                """SELECT c.id, c.name FROM cities c
+                """SELECT c.id, c.name, COUNT(*) AS cnt FROM cities c
                    JOIN owners o ON o.city_id = c.id
                    WHERE o.car_model_id = :mid
                    GROUP BY c.id, c.name
-                   ORDER BY COUNT(*) DESC
+                   ORDER BY cnt DESC
                    LIMIT :lim"""
             ).bind("mid", carModelId).bind("lim", limit),
-            Mapper,
+            object : RowMapper<CityWithCount> {
+                override fun map(row: ResultSet.Row, converters: ValueEncoderRegistry) = CityWithCount(
+                    id = row.get("id").asLong(),
+                    name = row.get("name").asString(),
+                    count = row.get("cnt").asLong(),
+                )
+            },
         ).getOrThrow()
 
     suspend fun findByName(name: String): City? =

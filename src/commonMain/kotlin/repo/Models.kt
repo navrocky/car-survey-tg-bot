@@ -32,5 +32,6 @@ data class OwnerFull(
     val city: City?,
 )
 
+data class CityWithCount(val id: Long, val name: String, val count: Long)
 data class CityCount(val city: String, val count: Long)
 data class ModCount(val modification: String, val count: Long)
