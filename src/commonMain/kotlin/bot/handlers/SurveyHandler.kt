@@ -107,9 +107,11 @@ class SurveyHandler(private val ctx: BotContext) {
             chatId = userId,
             messageId = cb.message!!.messageId,
             text = "Шаг 2/2 — Из какого ты города?",
-            markup = if (topCities.isNotEmpty()) Keyboards.topCities(topCities) else telegram.InlineKeyboard(
-                listOf(listOf(telegram.InlineButton("✏️ Ввести город", callbackData = "city_manual:0")))
-            ),
+            markup = if (topCities.isNotEmpty()) Keyboards.topCities(topCities, backCallbackData = "reg_back_mod:0")
+            else telegram.InlineKeyboard(listOf(
+                listOf(telegram.InlineButton("✏️ Ввести город", callbackData = "city_manual:0")),
+                listOf(telegram.InlineButton("⬅️ Назад", callbackData = "reg_back_mod:0")),
+            )),
         )
     }
 
@@ -127,23 +129,29 @@ class SurveyHandler(private val ctx: BotContext) {
         )
     }
 
-    // Callback: выбран город из списка
+    // Callback: выбран город из списка (из topCities или из autocomplete)
     suspend fun onCitySelected(cb: TgCallbackQuery, cityId: Long) {
         val userId = cb.from.id
-        val step = ctx.state.get(userId) as? BotStep.AwaitCity
-            ?: run { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        // Город можно выбрать как из AwaitCity (список топ-городов), так и из AwaitCityText (результаты поиска)
+        val step = when (val s = ctx.state.get(userId)) {
+            is BotStep.AwaitCity     -> s
+            is BotStep.AwaitCityText -> BotStep.AwaitCity(s.carModelId, s.sourceChatId, s.modificationId)
+            else -> { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        }
         val city = ctx.cityRepo.findById(cityId) ?: return
         logger.debug { "<a9e5b387> City selected user=$userId cityId=$cityId (${city.name})" }
         ctx.tg.answerCallbackQuery(cb.id)
         completeRegistration(cb.message!!.messageId, cb.from, step.carModelId, step.sourceChatId, step.modificationId, city.id, city.name)
     }
 
-    // Callback: пользователь хочет ввести город вручную
+    // Callback: ввести город вручную (или переспросить если уже в режиме ввода)
     suspend fun onCityManual(cb: TgCallbackQuery) {
         val userId = cb.from.id
-        val step = ctx.state.get(userId) as? BotStep.AwaitCity
-            ?: run { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
-        ctx.state.set(userId, BotStep.AwaitCityText(step.carModelId, step.sourceChatId, step.modificationId))
+        when (val step = ctx.state.get(userId)) {
+            is BotStep.AwaitCity     -> ctx.state.set(userId, BotStep.AwaitCityText(step.carModelId, step.sourceChatId, step.modificationId))
+            is BotStep.AwaitCityText -> { /* уже в режиме ввода, просто переспрашиваем */ }
+            else -> { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        }
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
@@ -171,6 +179,14 @@ class SurveyHandler(private val ctx: BotContext) {
         val userId = msg.from?.id ?: return
         val text = msg.text?.trim() ?: return
         when (val step = ctx.state.get(userId)) {
+            is BotStep.EditModification -> {
+                // Пользователь ввёл название комплектации вручную в режиме редактирования профиля
+                ctx.state.clear(userId)
+                val modId = ctx.modRepo.insert(step.carModelId, text)
+                ctx.ownerRepo.updateModification(step.ownerId, modId)
+                logger.info { "<f4a1d823> Modification updated via text user=$userId ownerId=${step.ownerId} mod=$text" }
+                ctx.tg.sendMessage(chatId = userId, text = "✅ Комплектация обновлена: <b>$text</b>.")
+            }
             is BotStep.AwaitModification -> {
                 // Пользователь ввёл название комплектации вручную
                 val modId = ctx.modRepo.insert(step.carModelId, text)
@@ -179,9 +195,11 @@ class SurveyHandler(private val ctx: BotContext) {
                 ctx.tg.sendMessage(
                     chatId = userId,
                     text = "Шаг 2/2 — Из какого ты города?",
-                    markup = if (topCities.isNotEmpty()) Keyboards.topCities(topCities) else telegram.InlineKeyboard(
-                        listOf(listOf(telegram.InlineButton("✏️ Ввести город", callbackData = "city_manual:0")))
-                    ),
+                    markup = if (topCities.isNotEmpty()) Keyboards.topCities(topCities, backCallbackData = "reg_back_mod:0")
+                    else telegram.InlineKeyboard(listOf(
+                        listOf(telegram.InlineButton("✏️ Ввести город", callbackData = "city_manual:0")),
+                        listOf(telegram.InlineButton("⬅️ Назад", callbackData = "reg_back_mod:0")),
+                    )),
                 )
             }
             is BotStep.AwaitCityText, is BotStep.EditCityText -> {
@@ -258,6 +276,28 @@ class SurveyHandler(private val ctx: BotContext) {
         ctx.tg.sendMessage(
             chatId = sourceChatId,
             text = "🚗 ${user.displayName} (${user.mention}) зарегистрировался: ${mod?.name ?: "?"}, $cityName",
+        )
+    }
+
+    // Callback: вернуться к выбору комплектации (шаг 1) с шага 2
+    suspend fun onRegBackToMod(cb: TgCallbackQuery) {
+        val userId = cb.from.id
+        val (carModelId, sourceChatId) = when (val s = ctx.state.get(userId)) {
+            is BotStep.AwaitCity     -> Pair(s.carModelId, s.sourceChatId)
+            is BotStep.AwaitCityText -> Pair(s.carModelId, s.sourceChatId)
+            else -> { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        }
+        ctx.state.set(userId, BotStep.AwaitModification(carModelId, sourceChatId))
+        val mods = ctx.modRepo.findByModel(carModelId)
+        ctx.tg.answerCallbackQuery(cb.id)
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = "Шаг 1/2 — Выбери комплектацию:",
+            markup = if (mods.isNotEmpty()) Keyboards.modifications(mods)
+            else telegram.InlineKeyboard(listOf(
+                listOf(telegram.InlineButton("✏️ Ввести вручную", callbackData = "mod_other:0")),
+            )),
         )
     }
 }

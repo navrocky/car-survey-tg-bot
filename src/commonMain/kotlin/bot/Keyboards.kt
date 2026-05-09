@@ -7,11 +7,18 @@ import telegram.InlineKeyboard
 
 object Keyboards {
 
-    fun modifications(mods: List<Modification>, showOther: Boolean = true): InlineKeyboard {
+    fun modifications(
+        mods: List<Modification>,
+        showOther: Boolean = true,
+        backCallbackData: String? = null,
+    ): InlineKeyboard {
         val buttons = mods.map { InlineButton(text = it.name, callbackData = "mod:${it.id}") }
         val rows = buttons.chunked(2).toMutableList()
         if (showOther) {
             rows += listOf(InlineButton(text = "✏️ Другая", callbackData = "mod_other:0"))
+        }
+        if (backCallbackData != null) {
+            rows += listOf(InlineButton("⬅️ Назад", callbackData = backCallbackData))
         }
         return InlineKeyboard(rows)
     }
@@ -26,9 +33,12 @@ object Keyboards {
         return InlineKeyboard(rows)
     }
 
-    fun topCities(cities: List<City>): InlineKeyboard {
+    fun topCities(cities: List<City>, backCallbackData: String? = null): InlineKeyboard {
         val rows = cities.map { listOf(InlineButton(it.name, callbackData = "city:${it.id}")) }.toMutableList()
         rows += listOf(InlineButton("✏️ Другой город", callbackData = "city_manual:0"))
+        if (backCallbackData != null) {
+            rows += listOf(InlineButton("⬅️ Назад", callbackData = backCallbackData))
+        }
         return InlineKeyboard(rows)
     }
 
@@ -82,6 +92,7 @@ object Keyboards {
                 InlineButton("⚙️ Комплектации", callbackData = "mods_menu:$chatId"),
                 InlineButton("📊 Статистика", callbackData = "stats_admin:$chatId"),
             ),
+            listOf(InlineButton("⬅️ Назад", callbackData = "admin_groups:0")),
         )
     )
 
@@ -110,6 +121,7 @@ object Keyboards {
     fun carModelList(models: List<repo.CarModel>): InlineKeyboard {
         val rows = models.map { listOf(InlineButton(it.name, callbackData = "admin_model:${it.id}")) }.toMutableList()
         rows += listOf(listOf(InlineButton("➕ Добавить модель", callbackData = "admin_model_add:0")))
+        rows += listOf(listOf(InlineButton("⬅️ Назад", callbackData = "admin_top:0")))
         return InlineKeyboard(rows)
     }
 
@@ -152,6 +164,8 @@ object Keyboards {
 
     fun chatList(chats: List<Pair<Long, String>>): InlineKeyboard {
         val rows = chats.map { (id, title) -> listOf(InlineButton("🚗 $title", callbackData = "admin_chat:$id")) }
+            .toMutableList()
+        rows += listOf(listOf(InlineButton("⬅️ Назад", callbackData = "admin_top:0")))
         return InlineKeyboard(rows)
     }
 

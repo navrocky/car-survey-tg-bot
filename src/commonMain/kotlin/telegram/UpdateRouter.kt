@@ -63,21 +63,47 @@ class UpdateRouter(private val ctx: BotContext) {
 
         when (action) {
             // Survey / регистрация
-            "mod"            -> ctx.survey.onModSelected(cb, long(1))
-            "mod_other"      -> ctx.survey.onModOther(cb)
+            "mod"            -> {
+                val step = ctx.state.get(cb.from.id)
+                when (step) {
+                    is BotStep.EditModification -> ctx.profile.onEditModSelected(cb, long(1))
+                    else                        -> ctx.survey.onModSelected(cb, long(1))
+                }
+            }
+            "mod_other"      -> {
+                val step = ctx.state.get(cb.from.id)
+                when (step) {
+                    is BotStep.EditModification -> ctx.profile.onEditModOther(cb)
+                    else                        -> ctx.survey.onModOther(cb)
+                }
+            }
             "city"           -> {
                 val step = ctx.state.get(cb.from.id)
                 when (step) {
-                    is BotStep.EditCity -> ctx.profile.onEditCitySelected(cb, long(1))
-                    else                -> ctx.survey.onCitySelected(cb, long(1))
+                    is BotStep.EditCity, is BotStep.EditCityText -> ctx.profile.onEditCitySelected(cb, long(1))
+                    else                                         -> ctx.survey.onCitySelected(cb, long(1))
                 }
             }
-            "city_manual"    -> ctx.survey.onCityManual(cb)
-            "city_save"      -> ctx.survey.onSaveCityText(cb)
+            "city_manual"    -> {
+                val step = ctx.state.get(cb.from.id)
+                when (step) {
+                    is BotStep.EditCity, is BotStep.EditCityText -> ctx.profile.onEditCityManual(cb)
+                    else                                         -> ctx.survey.onCityManual(cb)
+                }
+            }
+            "city_save"      -> {
+                val step = ctx.state.get(cb.from.id)
+                when (step) {
+                    is BotStep.EditCityText -> ctx.profile.onEditCitySave(cb)
+                    else                    -> ctx.survey.onSaveCityText(cb)
+                }
+            }
 
             // Profile
-            "edit_mod"       -> ctx.profile.onEditMod(cb, long(1))
-            "edit_city"      -> ctx.profile.onEditCity(cb, long(1))
+            "edit_mod"         -> ctx.profile.onEditMod(cb, long(1))
+            "edit_mod_cancel"  -> ctx.profile.onEditModCancel(cb, long(1))
+            "edit_city"        -> ctx.profile.onEditCity(cb, long(1))
+            "edit_city_cancel" -> ctx.profile.onEditCityCancel(cb, long(1))
             "rm_car"         -> ctx.profile.onRemoveCar(cb, long(1))
             "rm_car_ok"      -> ctx.profile.onRemoveCarConfirm(cb, long(1))
             "rm_car_cancel"  -> ctx.profile.onRemoveCarCancel(cb, long(1))
@@ -86,6 +112,9 @@ class UpdateRouter(private val ctx: BotContext) {
             // Setup
             "model_select"   -> ctx.setup.onModelSelected(cb, long(1), long(2))
             "model_new"      -> ctx.setup.onNewModel(cb, long(1))
+
+            // Регистрация — кнопка назад
+            "reg_back_mod"   -> ctx.survey.onRegBackToMod(cb)
 
             // Admin — верхний уровень
             "admin_top"      -> ctx.admin.onAdminTop(cb)

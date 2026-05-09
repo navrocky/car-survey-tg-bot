@@ -66,7 +66,7 @@ class ProfileHandler(private val ctx: BotContext) {
             chatId = userId,
             messageId = cb.message!!.messageId,
             text = "Выбери новую комплектацию:",
-            markup = Keyboards.modifications(mods),
+            markup = Keyboards.modifications(mods, backCallbackData = "edit_mod_cancel:$ownerId"),
         )
     }
 
@@ -81,8 +81,53 @@ class ProfileHandler(private val ctx: BotContext) {
             chatId = userId,
             messageId = cb.message!!.messageId,
             text = "Выбери или введи новый город:",
-            markup = Keyboards.topCities(topCities),
+            markup = Keyboards.topCities(topCities, backCallbackData = "edit_city_cancel:$ownerId"),
         )
+    }
+
+    // Callback: отмена редактирования комплектации — вернуться к карточке авто
+    suspend fun onEditModCancel(cb: TgCallbackQuery, ownerId: Long) {
+        val userId = cb.from.id
+        ctx.state.clear(userId)
+        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: return
+        val model = ctx.carModelRepo.findById(owner.carModelId)
+        val mod = owner.modificationId?.let { ctx.modRepo.findById(it) }
+        val city = owner.cityId?.let { ctx.cityRepo.findById(it) }
+        ctx.tg.answerCallbackQuery(cb.id)
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = "<b>${model?.name ?: "?"}</b>\n${mod?.name ?: "?"} · ${city?.name ?: "?"}",
+            markup = Keyboards.ownerActions(ownerId),
+        )
+    }
+
+    // Callback: отмена редактирования города — вернуться к карточке авто
+    suspend fun onEditCityCancel(cb: TgCallbackQuery, ownerId: Long) {
+        val userId = cb.from.id
+        ctx.state.clear(userId)
+        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: return
+        val model = ctx.carModelRepo.findById(owner.carModelId)
+        val mod = owner.modificationId?.let { ctx.modRepo.findById(it) }
+        val city = owner.cityId?.let { ctx.cityRepo.findById(it) }
+        ctx.tg.answerCallbackQuery(cb.id)
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = "<b>${model?.name ?: "?"}</b>\n${mod?.name ?: "?"} · ${city?.name ?: "?"}",
+            markup = Keyboards.ownerActions(ownerId),
+        )
+    }
+
+    // Callback: пользователь выбрал "Другая комплектация" в режиме редактирования
+    suspend fun onEditModOther(cb: TgCallbackQuery) {
+        ctx.tg.answerCallbackQuery(cb.id)
+        ctx.tg.editMessageText(
+            chatId = cb.from.id,
+            messageId = cb.message!!.messageId,
+            text = "✏️ Введи название комплектации:",
+        )
+        // Состояние EditModification остаётся — текстовый ввод обрабатывается в handleText
     }
 
     // Callback: выбрана новая комплектация при редактировании
@@ -102,15 +147,55 @@ class ProfileHandler(private val ctx: BotContext) {
         )
     }
 
-    // Callback: выбран новый город при редактировании
-    suspend fun onEditCitySelected(cb: TgCallbackQuery, cityId: Long) {
+    // Callback: "Другой город" — переход к ручному вводу (или переспросить если уже вводим)
+    suspend fun onEditCityManual(cb: TgCallbackQuery) {
         val userId = cb.from.id
-        val step = ctx.state.get(userId) as? BotStep.EditCity
+        when (val step = ctx.state.get(userId)) {
+            is BotStep.EditCity     -> ctx.state.set(userId, BotStep.EditCityText(step.ownerId, step.carModelId))
+            is BotStep.EditCityText -> { /* уже в режиме ввода, просто переспрашиваем */ }
+            else -> { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        }
+        ctx.tg.answerCallbackQuery(cb.id)
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = "✏️ Введи название города (начни писать — я покажу подсказки):",
+        )
+    }
+
+    // Callback: сохранить введённый текст как город при редактировании
+    suspend fun onEditCitySave(cb: TgCallbackQuery) {
+        val userId = cb.from.id
+        val step = ctx.state.get(userId) as? BotStep.EditCityText
             ?: run { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
-        val city = ctx.cityRepo.findById(cityId) ?: return
+        val cityName = cb.message?.text
+            ?.substringAfterLast("«")?.substringBeforeLast("»")
+            ?.trim() ?: return
+        val cityId = ctx.cityRepo.upsert(cityName)
         ctx.ownerRepo.updateCity(step.ownerId, cityId)
         ctx.state.clear(userId)
-        logger.info { "<c3a8e560> City updated user=$userId ownerId=${step.ownerId} city=${city.name}" }
+        logger.info { "<e2c9f047> City updated via text user=$userId ownerId=${step.ownerId} city=$cityName" }
+        ctx.tg.answerCallbackQuery(cb.id, "✅ Город обновлён")
+        ctx.tg.editMessageText(
+            chatId = userId,
+            messageId = cb.message!!.messageId,
+            text = "✅ Город обновлён: <b>$cityName</b>",
+        )
+    }
+
+    // Callback: выбран город из списка (топ или результаты поиска) при редактировании
+    suspend fun onEditCitySelected(cb: TgCallbackQuery, cityId: Long) {
+        val userId = cb.from.id
+        // Принимаем EditCity (топ-список) и EditCityText (результаты autocomplete)
+        val ownerId = when (val s = ctx.state.get(userId)) {
+            is BotStep.EditCity     -> s.ownerId
+            is BotStep.EditCityText -> s.ownerId
+            else -> { ctx.tg.answerCallbackQuery(cb.id, "Сессия устарела."); return }
+        }
+        val city = ctx.cityRepo.findById(cityId) ?: return
+        ctx.ownerRepo.updateCity(ownerId, cityId)
+        ctx.state.clear(userId)
+        logger.info { "<c3a8e560> City updated user=$userId ownerId=$ownerId city=${city.name}" }
         ctx.tg.answerCallbackQuery(cb.id, "✅ Город обновлён")
         ctx.tg.editMessageText(
             chatId = userId,
