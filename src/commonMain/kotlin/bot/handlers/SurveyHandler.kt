@@ -27,7 +27,7 @@ class SurveyHandler(private val ctx: BotContext) {
                 if (parts.size < 2) { sendWelcome(msg); return }
                 val chatId = parts[1].toLongOrNull() ?: run { sendWelcome(msg); return }
                 val senderId = parts.getOrNull(2)?.toLongOrNull()
-                if (senderId != null) ctx.checkin.deleteIfPending(senderId)
+                if (senderId != null) ctx.checkin.deleteIfPending(senderId, chatId)
                 // В старых ссылках темы нет
                 parts.getOrNull(3)?.toIntOrNull()?.let { thread ->
                     ctx.checkin.rememberTopic(userId, chatId, thread.takeIf { it != 0 })
@@ -108,7 +108,7 @@ class SurveyHandler(private val ctx: BotContext) {
             is BotStep.AwaitModification -> Pair(step.carModelId, step.sourceChatId)
             else -> { ctx.tg.answerCallbackQuery(cb.id, s.sessionExpiredCheckin); return }
         }
-        val mod = ctx.modRepo.findById(modificationId) ?: return
+        val mod = ctx.modRepo.findById(modificationId) ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         logger.debug { "<78c4f201> Mod selected user=$userId modificationId=$modificationId (${mod.name})" }
         ctx.state.set(userId, BotStep.AwaitCity(carModelId, sourceChatId, modificationId))
         val topCities = ctx.cityRepo.topByModel(carModelId)
@@ -146,7 +146,7 @@ class SurveyHandler(private val ctx: BotContext) {
             is BotStep.AwaitCityText -> BotStep.AwaitCity(st.carModelId, st.sourceChatId, st.modificationId)
             else -> { ctx.tg.answerCallbackQuery(cb.id, s.sessionExpired); return }
         }
-        val city = ctx.cityRepo.findById(cityId) ?: return
+        val city = ctx.cityRepo.findById(cityId) ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         logger.debug { "<a9e5b387> City selected user=$userId cityId=$cityId (${city.name})" }
         ctx.tg.answerCallbackQuery(cb.id)
         completeRegistration(cb.message!!.messageId, cb.from, step.carModelId, step.sourceChatId, step.modificationId, city.id, city.name)
@@ -177,7 +177,7 @@ class SurveyHandler(private val ctx: BotContext) {
             ?: run { ctx.tg.answerCallbackQuery(cb.id, s.sessionExpired); return }
         val cityName = cb.message?.text
             ?.substringAfterLast("«")?.substringBeforeLast("»")
-            ?.trim() ?: return
+            ?.trim() ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         ctx.tg.answerCallbackQuery(cb.id)
         val cityId = ctx.cityRepo.upsert(cityName)
         val storedName = ctx.cityRepo.findById(cityId)?.name ?: cityName

@@ -20,7 +20,8 @@ class SetupHandler(private val ctx: BotContext) {
 
     private data class PendingSetup(val chatId: Long, val cmdMsgId: Int, val botMsgId: Int)
 
-    private val pendingSetupMsg = mutableMapOf<Long, PendingSetup>()
+    // Ключ — (userId, chatId)
+    private val pendingSetupMsg = mutableMapOf<Pair<Long, Long>, PendingSetup>()
 
     // /setup в группе → отправляем кнопку со ссылкой в личку (в ту же тему, где написана команда)
     suspend fun handleSetup(msg: TgMessage) {
@@ -52,10 +53,16 @@ class SetupHandler(private val ctx: BotContext) {
             markup = InlineKeyboard(listOf(listOf(InlineButton(text = s.setupOpenPrivateBtn, url = url)))),
             threadId = threadId,
         )
-        pendingSetupMsg[userId] = PendingSetup(chatId, msg.messageId, sent.messageId)
+        val key = userId to chatId
+        pendingSetupMsg.remove(key)?.let { deleteSetupMessages(it) }
+        val pending = PendingSetup(chatId, msg.messageId, sent.messageId)
+        pendingSetupMsg[key] = pending
         ctx.scope.launch {
             delay((ctx.config.msgDeleteDelaySec * 1000).milliseconds)
-            pendingSetupMsg.remove(userId)?.let { deleteSetupMessages(it) }
+            if (pendingSetupMsg[key] === pending) {
+                pendingSetupMsg.remove(key)
+                deleteSetupMessages(pending)
+            }
         }
     }
 
@@ -64,7 +71,7 @@ class SetupHandler(private val ctx: BotContext) {
         val userId = msg.from?.id ?: return
         val adminLang = msg.from.languageCode
         val s = ctx.stringsFor(adminLang)
-        pendingSetupMsg.remove(userId)?.let { deleteSetupMessages(it) }
+        pendingSetupMsg.remove(userId to targetChatId)?.let { deleteSetupMessages(it) }
         // Ссылку setup_<chatId> может собрать кто угодно — проверяем права того, кто её открыл
         if (!ctx.isChatAdmin(targetChatId, userId)) {
             logger.info { "<9b3f6d28> Setup deep-link rejected: not admin chat=$targetChatId user=$userId" }
@@ -109,7 +116,7 @@ class SetupHandler(private val ctx: BotContext) {
         if (rejectIfNotAdmin(cb, targetChatId)) return
         val adminLang = cb.from.languageCode ?: "en"
         val s = ctx.stringsFor(adminLang)
-        val model = ctx.carModelRepo.findById(modelId) ?: return
+        val model = ctx.carModelRepo.findById(modelId) ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val existingChat = ctx.chatRepo.findById(targetChatId)
         val title = existingChat?.title?.takeIf { it.isNotBlank() }
             ?: runCatching { ctx.tg.getChat(targetChatId).title }.getOrNull()

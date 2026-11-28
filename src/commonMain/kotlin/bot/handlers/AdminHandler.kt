@@ -222,7 +222,7 @@ class AdminHandler(private val ctx: BotContext) {
     suspend fun onModsMenu(cb: TgCallbackQuery, chatId: Long) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
-        val chat = ctx.chatRepo.findById(chatId) ?: return
+        val chat = ctx.chatRepo.findById(chatId) ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val model = ctx.carModelRepo.findById(chat.carModelId)
         val mods = ctx.modRepo.findByModel(chat.carModelId)
         ctx.tg.answerCallbackQuery(cb.id)
@@ -260,7 +260,7 @@ class AdminHandler(private val ctx: BotContext) {
     suspend fun onModAdd(cb: TgCallbackQuery, chatId: Long) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
-        val chat = ctx.chatRepo.findById(chatId) ?: return
+        val chat = ctx.chatRepo.findById(chatId) ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         ctx.state.set(userId, BotStep.AwaitNewModName(chat.carModelId, chatId))
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
@@ -281,7 +281,7 @@ class AdminHandler(private val ctx: BotContext) {
             ctx.tg.answerCallbackQuery(cb.id, s.modLockedSuperadmin, showAlert = true)
             return
         }
-        val chat = ctx.chatRepo.findById(chatId) ?: return
+        val chat = ctx.chatRepo.findById(chatId) ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         ctx.state.set(userId, BotStep.AwaitRenameModification(modId, chat.carModelId, chatId))
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(

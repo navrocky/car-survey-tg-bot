@@ -16,7 +16,8 @@ class CheckinHandler(private val ctx: BotContext) {
 
     private data class PendingCheckin(val chatId: Long, val cmdMsgId: Int, val botMsgId: Int)
 
-    private val pendingCheckinMsg = mutableMapOf<Long, PendingCheckin>()
+    // Ключ — (userId, chatId)
+    private val pendingCheckinMsg = mutableMapOf<Pair<Long, Long>, PendingCheckin>()
 
     suspend fun handleCheckin(msg: TgMessage) {
         val chat = ctx.chatRepo.findById(msg.chat.id)
@@ -44,10 +45,15 @@ class CheckinHandler(private val ctx: BotContext) {
         )
 
         val pending = PendingCheckin(msg.chat.id, msg.messageId, reply.messageId)
-        pendingCheckinMsg[senderId] = pending
+        val key = senderId to msg.chat.id
+        pendingCheckinMsg.remove(key)?.let { deleteCheckinMessages(it) }
+        pendingCheckinMsg[key] = pending
         ctx.scope.launch {
             delay(ctx.config.msgDeleteDelaySec * 1000)
-            pendingCheckinMsg.remove(senderId)?.let { deleteCheckinMessages(it) }
+            if (pendingCheckinMsg[key] === pending) {
+                pendingCheckinMsg.remove(key)
+                deleteCheckinMessages(pending)
+            }
         }
     }
 
@@ -62,8 +68,8 @@ class CheckinHandler(private val ctx: BotContext) {
     fun replyTopic(userId: Long, chat: Chat): Int? =
         if (sourceTopics.containsKey(userId to chat.id)) sourceTopics[userId to chat.id] else chat.threadId
 
-    suspend fun deleteIfPending(senderId: Long) {
-        pendingCheckinMsg.remove(senderId)?.let { deleteCheckinMessages(it) }
+    suspend fun deleteIfPending(senderId: Long, chatId: Long) {
+        pendingCheckinMsg.remove(senderId to chatId)?.let { deleteCheckinMessages(it) }
     }
 
     private suspend fun deleteCheckinMessages(p: PendingCheckin) {

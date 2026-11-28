@@ -57,7 +57,7 @@ class ProfileHandler(private val ctx: BotContext) {
     suspend fun onEditMod(cb: TgCallbackQuery, ownerId: Long) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
-        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: return
+        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val mods = ctx.modRepo.findByModel(owner.carModelId)
         logger.debug { "<6b2e0c84> Edit modification initiated user=$userId ownerId=$ownerId" }
         ctx.state.set(userId, BotStep.EditModification(ownerId, owner.carModelId))
@@ -73,7 +73,7 @@ class ProfileHandler(private val ctx: BotContext) {
     suspend fun onEditCity(cb: TgCallbackQuery, ownerId: Long) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
-        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: return
+        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         ctx.state.set(userId, BotStep.EditCity(ownerId, owner.carModelId))
         val topCities = ctx.cityRepo.topByModel(owner.carModelId)
         ctx.tg.answerCallbackQuery(cb.id)
@@ -89,7 +89,7 @@ class ProfileHandler(private val ctx: BotContext) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
         ctx.state.clear(userId)
-        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: return
+        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val model = ctx.carModelRepo.findById(owner.carModelId)
         val mod = owner.modificationId?.let { ctx.modRepo.findById(it) }
         val city = owner.cityId?.let { ctx.cityRepo.findById(it) }
@@ -106,7 +106,7 @@ class ProfileHandler(private val ctx: BotContext) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
         ctx.state.clear(userId)
-        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: return
+        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val model = ctx.carModelRepo.findById(owner.carModelId)
         val mod = owner.modificationId?.let { ctx.modRepo.findById(it) }
         val city = owner.cityId?.let { ctx.cityRepo.findById(it) }
@@ -169,7 +169,7 @@ class ProfileHandler(private val ctx: BotContext) {
             ?: run { ctx.tg.answerCallbackQuery(cb.id, s.sessionExpired); return }
         val cityName = cb.message?.text
             ?.substringAfterLast("«")?.substringBeforeLast("»")
-            ?.trim() ?: return
+            ?.trim() ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val cityId = ctx.cityRepo.upsert(cityName)
         val storedName = ctx.cityRepo.findById(cityId)?.name ?: cityName
         ctx.ownerRepo.updateCity(step.ownerId, cityId)
@@ -191,7 +191,7 @@ class ProfileHandler(private val ctx: BotContext) {
             is BotStep.EditCityText -> st.ownerId
             else -> { ctx.tg.answerCallbackQuery(cb.id, s.sessionExpired); return }
         }
-        val city = ctx.cityRepo.findById(cityId) ?: return
+        val city = ctx.cityRepo.findById(cityId) ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         ctx.ownerRepo.updateCity(ownerId, cityId)
         ctx.state.clear(userId)
         logger.info { "<c3a8e560> City updated user=$userId ownerId=$ownerId city=${city.name}" }
@@ -206,7 +206,7 @@ class ProfileHandler(private val ctx: BotContext) {
     suspend fun onRemoveCar(cb: TgCallbackQuery, ownerId: Long) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
-        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: return
+        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val model = ctx.carModelRepo.findById(owner.carModelId)
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
@@ -239,7 +239,7 @@ class ProfileHandler(private val ctx: BotContext) {
     suspend fun onRemoveCarCancel(cb: TgCallbackQuery, ownerId: Long) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
-        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: return
+        val owner = ctx.ownerRepo.findAllByUser(userId).find { it.id == ownerId } ?: run { ctx.tg.answerCallbackQuery(cb.id); return }
         val model = ctx.carModelRepo.findById(owner.carModelId)
         val mod = owner.modificationId?.let { ctx.modRepo.findById(it) }
         val city = owner.cityId?.let { ctx.cityRepo.findById(it) }
