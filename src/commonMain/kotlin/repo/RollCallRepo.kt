@@ -47,6 +47,24 @@ class RollCallRepo(private val db: Driver) {
         ).getOrThrow()
     }
 
+    suspend fun addParticipant(rollCallId: Long, telegramId: Long) {
+        db.execute(
+            Statement.create(
+                """INSERT INTO roll_call_participants (roll_call_id, telegram_id) VALUES (:rid, :tid)
+                   ON CONFLICT(roll_call_id, telegram_id) DO NOTHING"""
+            ).bind("rid", rollCallId).bind("tid", telegramId),
+        ).getOrThrow()
+    }
+
+    suspend fun countParticipants(rollCallId: Long): Long =
+        db.fetchAll(
+            Statement.create("SELECT COUNT(*) AS cnt FROM roll_call_participants WHERE roll_call_id = :rid")
+                .bind("rid", rollCallId),
+            object : RowMapper<Long> {
+                override fun map(row: ResultSet.Row, converters: ValueEncoderRegistry) = row.get("cnt").asLong()
+            },
+        ).getOrThrow().first()
+
     suspend fun close(rollCallId: Long) {
         db.execute(
             Statement.create(

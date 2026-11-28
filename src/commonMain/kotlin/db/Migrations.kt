@@ -77,6 +77,17 @@ private val postgresMigrations: List<MigrationFile> = listOf(
         ALTER TABLE chats ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0;
         """.trimIndent(),
     ),
+    MigrationFile(
+        "005_roll_call_participants.sql",
+        """
+        CREATE TABLE IF NOT EXISTS roll_call_participants (
+            roll_call_id BIGINT NOT NULL REFERENCES roll_calls(id) ON DELETE CASCADE,
+            telegram_id  BIGINT NOT NULL,
+            created_at   TIMESTAMP NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (roll_call_id, telegram_id)
+        );
+        """.trimIndent(),
+    ),
 )
 
 private val sqliteMigrations: List<MigrationFile> = listOf(
@@ -183,6 +194,17 @@ private val sqliteMigrations: List<MigrationFile> = listOf(
         "004_thread.sql",
         """
         ALTER TABLE chats ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0;
+        """.trimIndent(),
+    ),
+    MigrationFile(
+        "005_roll_call_participants.sql",
+        """
+        CREATE TABLE IF NOT EXISTS roll_call_participants (
+            roll_call_id INTEGER NOT NULL REFERENCES roll_calls(id) ON DELETE CASCADE,
+            telegram_id  INTEGER NOT NULL,
+            created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY (roll_call_id, telegram_id)
+        );
         """.trimIndent(),
     ),
 )

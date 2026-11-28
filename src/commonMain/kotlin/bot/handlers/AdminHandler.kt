@@ -202,7 +202,7 @@ class AdminHandler(private val ctx: BotContext) {
         val chat = ctx.chatRepo.findById(chatId)
         val sGroup = ctx.stringsFor(chat?.lang)
         existing.messageId?.let { msgId ->
-            val count = ctx.ownerRepo.countByModel(chat!!.carModelId)
+            val count = ctx.rollCallRepo.countParticipants(existing.id)
             logger.info { "<0a6f3c57> Roll call ended chat=$chatId total=$count participants" }
             runCatching { ctx.tg.editMessageText(chatId, msgId, sGroup.rollCallEndedWithCount(count)) }
             runCatching { ctx.tg.unpinChatMessage(chatId, msgId) }

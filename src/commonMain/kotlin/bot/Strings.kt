@@ -233,7 +233,7 @@ object RuStrings : Strings {
     override fun rollCallMessage(model: String) =
         "📋 <b>Перекличка владельцев ${model.escapeHtml()}!</b>\n\nНапиши /checkin чтобы зарегистрировать свой автомобиль."
     override val rollCallEndedShort = "📋 Перекличка завершена ✓"
-    override fun rollCallEndedWithCount(count: Long) = "📋 Перекличка завершена ✓\nВсего: $count участников."
+    override fun rollCallEndedWithCount(count: Long) = "📋 Перекличка завершена ✓\nОткликнулось: $count."
     override fun chatConfiguredGroup(model: String) = "✅ Чат настроен — <b>${model.escapeHtml()}</b>"
 
     override val adminPanel = "👤 Панель администратора:"
@@ -377,7 +377,7 @@ object EnStrings : Strings {
     override fun rollCallMessage(model: String) =
         "📋 <b>${model.escapeHtml()} owner roll call!</b>\n\nType /checkin to register your car."
     override val rollCallEndedShort = "📋 Roll call ended ✓"
-    override fun rollCallEndedWithCount(count: Long) = "📋 Roll call ended ✓\nTotal: $count participants."
+    override fun rollCallEndedWithCount(count: Long) = "📋 Roll call ended ✓\nResponded: $count."
     override fun chatConfiguredGroup(model: String) = "✅ Chat configured — <b>${model.escapeHtml()}</b>"
 
     override val adminPanel = "👤 Admin panel:"

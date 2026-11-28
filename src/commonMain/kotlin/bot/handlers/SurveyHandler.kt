@@ -70,6 +70,7 @@ class SurveyHandler(private val ctx: BotContext) {
         val existing = ctx.ownerRepo.findByUserAndModel(userId, chat.carModelId)
         if (existing != null) {
             logger.debug { "<e1f7c439> User=$userId already registered for model=${chat.carModelId}" }
+            markCheckedIn(chatId, userId)
             val mod = existing.modificationId?.let { ctx.modRepo.findById(it) }
             val city = existing.cityId?.let { ctx.cityRepo.findById(it) }
             ctx.tg.sendMessage(
@@ -273,6 +274,11 @@ class SurveyHandler(private val ctx: BotContext) {
         }
     }
 
+    // Пользователь отметился в группе: учитываем его в идущей перекличке
+    private suspend fun markCheckedIn(chatId: Long, userId: Long) {
+        ctx.rollCallRepo.findActive(chatId)?.let { ctx.rollCallRepo.addParticipant(it.id, userId) }
+    }
+
     private suspend fun completeRegistration(
         editMessageId: Int,
         user: TgUser,
@@ -297,6 +303,8 @@ class SurveyHandler(private val ctx: BotContext) {
             modificationId = modificationId,
             cityId = cityId,
         )
+
+        markCheckedIn(sourceChatId, userId)
 
         ctx.tg.editMessageText(
             chatId = userId,
