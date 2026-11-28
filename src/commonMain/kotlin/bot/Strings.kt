@@ -95,6 +95,7 @@ interface Strings {
     // ── AdminHandler — личка ──────────────────────────────────────────────────
 
     val adminPanel: String
+    val adminsOnly: String
     val noAdminChats: String
     val chooseGroup: String
     fun chatInfo(title: String, model: String, rollCallActive: Boolean): String
@@ -234,6 +235,7 @@ object RuStrings : Strings {
     override fun chatConfiguredGroup(model: String) = "✅ Чат настроен — <b>${model.escapeHtml()}</b>"
 
     override val adminPanel = "👤 Панель администратора:"
+    override val adminsOnly = "⛔ Доступно только администраторам группы."
     override val noAdminChats = "⚠️ Ты не являешься администратором ни одного настроенного чата.\nДобавь бота в группу и выполни /setup."
     override val chooseGroup = "🚗 Твои группы — выбери для управления:"
     override fun chatInfo(title: String, model: String, rollCallActive: Boolean) =
@@ -376,6 +378,7 @@ object EnStrings : Strings {
     override fun chatConfiguredGroup(model: String) = "✅ Chat configured — <b>${model.escapeHtml()}</b>"
 
     override val adminPanel = "👤 Admin panel:"
+    override val adminsOnly = "⛔ Group administrators only."
     override val noAdminChats = "⚠️ You are not an administrator of any configured chat.\nAdd the bot to a group and run /setup."
     override val chooseGroup = "🚗 Your groups — choose one to manage:"
     override fun chatInfo(title: String, model: String, rollCallActive: Boolean) =

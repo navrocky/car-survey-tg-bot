@@ -4,6 +4,7 @@ import bot.BotContext
 import bot.BotStep
 import bot.Keyboards
 import dev.shivathapaa.logger.api.LoggerFactory
+import repo.Modification
 import telegram.InlineKeyboard
 import telegram.InlineButton
 import telegram.TgCallbackQuery
@@ -16,6 +17,11 @@ class AdminHandler(private val ctx: BotContext) {
         val userId = msg.from?.id ?: return
         val s = ctx.stringsFor(msg.from.languageCode)
         logger.debug { "<51f8a3c6> Admin panel requested user=$userId" }
+        if (!ctx.isAnyChatAdmin(userId)) {
+            logger.info { "<c9d27e04> Admin panel rejected: not admin user=$userId" }
+            ctx.tg.sendMessage(chatId = userId, text = s.adminsOnly)
+            return
+        }
         ctx.tg.sendMessage(
             chatId = userId,
             text = s.adminPanel,
@@ -38,10 +44,7 @@ class AdminHandler(private val ctx: BotContext) {
     suspend fun onMyGroups(cb: TgCallbackQuery) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
-        val allChats = ctx.chatRepo.findAll()
-        val adminChats = allChats.filter { chat ->
-            runCatching { ctx.tg.getChatMember(chat.id, userId).isAdmin }.getOrDefault(false)
-        }
+        val adminChats = ctx.adminChatsOf(userId)
         ctx.tg.answerCallbackQuery(cb.id)
         if (adminChats.isEmpty()) {
             ctx.tg.editMessageText(
@@ -230,10 +233,16 @@ class AdminHandler(private val ctx: BotContext) {
         )
     }
 
+    // Комплектация, только если она относится к модели этой группы (права проверены именно на неё)
+    private suspend fun modOfChat(chatId: Long, modId: Long): Modification? {
+        val chat = ctx.chatRepo.findById(chatId) ?: return null
+        return ctx.modRepo.findById(modId)?.takeIf { it.carModelId == chat.carModelId }
+    }
+
     suspend fun onModAction(cb: TgCallbackQuery, chatId: Long, modId: Long) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
-        val mod = ctx.modRepo.findById(modId) ?: run {
+        val mod = modOfChat(chatId, modId) ?: run {
             ctx.tg.answerCallbackQuery(cb.id, s.modNotFound); return
         }
         val ownersCount = ctx.ownerRepo.countByModification(modId)
@@ -263,7 +272,7 @@ class AdminHandler(private val ctx: BotContext) {
     suspend fun onModRename(cb: TgCallbackQuery, chatId: Long, modId: Long) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
-        val mod = ctx.modRepo.findById(modId) ?: run {
+        val mod = modOfChat(chatId, modId) ?: run {
             ctx.tg.answerCallbackQuery(cb.id, s.modNotFound); return
         }
         val ownersCount = ctx.ownerRepo.countByModification(modId)
@@ -283,7 +292,7 @@ class AdminHandler(private val ctx: BotContext) {
 
     suspend fun onModDel(cb: TgCallbackQuery, chatId: Long, modId: Long) {
         val s = ctx.stringsFor(cb.from.languageCode)
-        val mod = ctx.modRepo.findById(modId) ?: run {
+        val mod = modOfChat(chatId, modId) ?: run {
             ctx.tg.answerCallbackQuery(cb.id, s.modNotFound); return
         }
         val ownersCount = ctx.ownerRepo.countByModification(modId)

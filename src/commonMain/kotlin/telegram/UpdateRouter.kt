@@ -7,6 +7,18 @@ import dev.shivathapaa.logger.api.LoggerFactory
 class UpdateRouter(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("UpdateRouter")
 
+    // Callback-действия над конкретной группой: chatId — первый параметр
+    private val chatAdminActions = setOf(
+        "admin_chat", "rollcall", "rollcall_restart", "endrollcall", "chat_lang",
+        "mods_menu", "mod_action", "mod_add", "mod_rename", "mod_del", "stats_admin",
+    )
+
+    // Общие разделы админ-панели (города дополнительно проверяют суперадмина в хендлере)
+    private val anyChatAdminActions = setOf(
+        "admin_top", "admin_groups", "admin_models", "admin_model",
+        "admin_model_add", "admin_model_rename", "admin_model_del",
+    )
+
     suspend fun handle(update: TgUpdate) {
         val msg = update.message
         val cb  = update.callbackQuery
@@ -68,6 +80,20 @@ class UpdateRouter(private val ctx: BotContext) {
         fun long(i: Int) = parts.getOrNull(i)?.toLongOrNull() ?: 0L
         // id темы форума; 0 или отсутствует (старые кнопки) = General
         fun thread(i: Int) = parts.getOrNull(i)?.toIntOrNull()?.takeIf { it != 0 }
+
+        // Права проверяем на каждое нажатие: кнопки в старых сообщениях живут и после снятия
+        // админа, а callback_data можно подделать
+        val allowed = when (action) {
+            in chatAdminActions    -> ctx.isChatAdmin(long(1), cb.from.id)
+            "chat_lang_set"        -> ctx.isChatAdmin(long(2), cb.from.id)
+            in anyChatAdminActions -> ctx.isAnyChatAdmin(cb.from.id)
+            else                   -> true
+        }
+        if (!allowed) {
+            logger.info { "<f1a6b385> Callback rejected: not admin user=${cb.from.id} data=$data" }
+            ctx.tg.answerCallbackQuery(cb.id, ctx.stringsFor(cb.from.languageCode).adminsOnly, showAlert = true)
+            return
+        }
 
         when (action) {
             // Survey / регистрация

@@ -219,6 +219,10 @@ class ProfileHandler(private val ctx: BotContext) {
     suspend fun onRemoveCarConfirm(cb: TgCallbackQuery, ownerId: Long) {
         val userId = cb.from.id
         val s = ctx.stringsFor(cb.from.languageCode)
+        if (ctx.ownerRepo.findAllByUser(userId).none { it.id == ownerId }) {
+            ctx.tg.answerCallbackQuery(cb.id)
+            return
+        }
         logger.info { "<5f1b9d47> Car removed user=$userId ownerId=$ownerId" }
         ctx.ownerRepo.delete(ownerId)
         ctx.state.clear(userId)

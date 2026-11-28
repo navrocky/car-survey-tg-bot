@@ -36,6 +36,14 @@ class BotContext(
     suspend fun isChatAdmin(chatId: Long, userId: Long): Boolean =
         isSuperAdmin(userId) || runCatching { tg.getChatMember(chatId, userId).isAdmin }.getOrDefault(false)
 
+    // Настроенные группы, которыми пользователь может управлять
+    suspend fun adminChatsOf(userId: Long): List<Chat> =
+        chatRepo.findAll().filter { isChatAdmin(it.id, userId) }
+
+    // Доступ к общим разделам админ-панели: суперадмин или админ хотя бы одной настроенной группы
+    suspend fun isAnyChatAdmin(userId: Long): Boolean =
+        isSuperAdmin(userId) || adminChatsOf(userId).isNotEmpty()
+
     fun stringsFor(languageCode: String?): Strings =
         if (languageCode?.lowercase()?.startsWith("ru") == true) RuStrings else EnStrings
 
