@@ -4,8 +4,16 @@ import bot.handlers.*
 import config.Config
 import io.github.smyrgeorge.sqlx4k.Driver
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import repo.*
 import telegram.TelegramClient
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+
+private val ADMIN_CACHE_TTL = 60.seconds
 
 class BotContext(
     val db: Driver,
@@ -32,13 +40,29 @@ class BotContext(
 
     fun isSuperAdmin(userId: Long) = config.superadminIds.contains(userId)
 
-    // Администратор (или создатель) группы, либо суперадмин бота
-    suspend fun isChatAdmin(chatId: Long, userId: Long): Boolean =
-        isSuperAdmin(userId) || runCatching { tg.getChatMember(chatId, userId).isAdmin }.getOrDefault(false)
+    // Кэш ответов getChatMember. Без блокировок: всё выполняется в одном потоке (runBlocking)
+    private data class AdminStatus(val isAdmin: Boolean, val checkedAt: TimeMark)
 
-    // Настроенные группы, которыми пользователь может управлять
-    suspend fun adminChatsOf(userId: Long): List<Chat> =
-        chatRepo.findAll().filter { isChatAdmin(it.id, userId) }
+    private val adminCache = mutableMapOf<Pair<Long, Long>, AdminStatus>()
+
+    // Администратор (или создатель) группы, либо суперадмин бота
+    suspend fun isChatAdmin(chatId: Long, userId: Long): Boolean {
+        if (isSuperAdmin(userId)) return true
+        val key = chatId to userId
+        adminCache[key]?.takeIf { it.checkedAt.elapsedNow() < ADMIN_CACHE_TTL }?.let { return it.isAdmin }
+        // Ошибку запроса не кэшируем — в следующий раз спросим снова
+        val isAdmin = runCatching { tg.getChatMember(chatId, userId).isAdmin }.getOrNull() ?: return false
+        adminCache[key] = AdminStatus(isAdmin, TimeSource.Monotonic.markNow())
+        return isAdmin
+    }
+
+    // Настроенные группы, которыми пользователь может управлять; права запрашиваются параллельно
+    suspend fun adminChatsOf(userId: Long): List<Chat> = coroutineScope {
+        chatRepo.findAll()
+            .map { chat -> async { chat.takeIf { isChatAdmin(it.id, userId) } } }
+            .awaitAll()
+            .filterNotNull()
+    }
 
     // Доступ к общим разделам админ-панели: суперадмин или админ хотя бы одной настроенной группы
     suspend fun isAnyChatAdmin(userId: Long): Boolean =
