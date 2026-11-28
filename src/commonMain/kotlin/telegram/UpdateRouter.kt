@@ -47,7 +47,14 @@ class UpdateRouter(private val ctx: BotContext) {
             }
         }
         val cmd = msg.commandName() ?: return
-        logger.debug { "<7e2d5a31> Group command=/$cmd chat=${msg.chat.id} user=${msg.from?.id}" }
+        // Диагностика эфемерных команд: обычную команду видят все, и спрятать её бот не может.
+        // text — как набрана сама команда (с @именем бота или без), помогает понять, откуда её отправили
+        logger.info {
+            "<7e2d5a31> Group command=/$cmd ephemeral=${msg.ephemeralMessageId != null} " +
+                "chat=${msg.chat.id} thread=${msg.topicId()} user=${msg.from?.id} name=${msg.from?.mention} " +
+                "lang=${msg.from?.languageCode} messageId=${msg.messageId} ephemeralId=${msg.ephemeralMessageId} " +
+                "anonymousAdmin=${msg.isFromAnonymousAdmin()} text='${msg.text?.substringBefore(' ')}'"
+        }
         when (cmd) {
             "setup"   -> ctx.setup.handleSetup(msg)
             "checkin" -> ctx.checkin.handleCheckin(msg)
