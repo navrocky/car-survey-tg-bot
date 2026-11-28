@@ -171,6 +171,7 @@ class ProfileHandler(private val ctx: BotContext) {
             ?.substringAfterLast("«")?.substringBeforeLast("»")
             ?.trim() ?: return
         val cityId = ctx.cityRepo.upsert(cityName)
+        val storedName = ctx.cityRepo.findById(cityId)?.name ?: cityName
         ctx.ownerRepo.updateCity(step.ownerId, cityId)
         ctx.state.clear(userId)
         logger.info { "<e2c9f047> City updated via text user=$userId ownerId=${step.ownerId} city=$cityName" }
@@ -178,7 +179,7 @@ class ProfileHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message.messageId,
-            text = s.cityUpdatedTo(cityName),
+            text = s.cityUpdatedTo(storedName),
         )
     }
 

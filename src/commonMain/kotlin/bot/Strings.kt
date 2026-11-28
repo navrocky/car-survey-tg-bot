@@ -51,6 +51,7 @@ interface Strings {
     fun newMemberRegistered(displayName: String, mention: String, mod: String, city: String): String
     val sessionExpired: String
     val sessionExpiredCheckin: String
+    fun invalidName(maxLength: Int): String
 
     // ── CheckinHandler ───────────────────────────────────────────────────────
 
@@ -199,6 +200,7 @@ object RuStrings : Strings {
         "🚗 ${displayName.escapeHtml()} (${mention.escapeHtml()}) зарегистрировался: ${mod.escapeHtml()}, ${city.escapeHtml()}"
     override val sessionExpired = "Сессия устарела."
     override val sessionExpiredCheckin = "Сессия устарела, введи /checkin снова."
+    override fun invalidName(maxLength: Int) = "⚠️ Название должно быть от 1 до $maxLength символов. Введи ещё раз."
 
     override val chatNotConfiguredGroup = "⚠️ Чат не настроен. Администратор должен выполнить /setup."
     override fun checkinPrompt(mention: String, model: String) = "${mention.escapeHtml()}, зарегистрируй свой <b>${model.escapeHtml()}</b>:"
@@ -342,6 +344,7 @@ object EnStrings : Strings {
         "🚗 ${displayName.escapeHtml()} (${mention.escapeHtml()}) registered: ${mod.escapeHtml()}, ${city.escapeHtml()}"
     override val sessionExpired = "Session expired."
     override val sessionExpiredCheckin = "Session expired, please type /checkin again."
+    override fun invalidName(maxLength: Int) = "⚠️ The name must be 1 to $maxLength characters. Please enter it again."
 
     override val chatNotConfiguredGroup = "⚠️ Chat not configured. An administrator must run /setup."
     override fun checkinPrompt(mention: String, model: String) = "${mention.escapeHtml()}, register your <b>${model.escapeHtml()}</b>:"

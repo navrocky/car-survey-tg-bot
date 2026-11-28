@@ -6,6 +6,7 @@ import io.github.smyrgeorge.sqlx4k.RowMapper
 import io.github.smyrgeorge.sqlx4k.Statement
 import io.github.smyrgeorge.sqlx4k.ValueEncoderRegistry
 import io.github.smyrgeorge.sqlx4k.impl.extensions.asLong
+import util.findByNameIgnoreCase
 
 class ModificationRepo(private val db: Driver) {
 
@@ -29,6 +30,13 @@ class ModificationRepo(private val db: Driver) {
             Statement.create("SELECT id, car_model_id, name FROM modifications WHERE id = :id").bind("id", id),
             Mapper,
         ).getOrThrow().firstOrNull()
+
+    suspend fun findByName(carModelId: Long, name: String): Modification? =
+        findByModel(carModelId).findByNameIgnoreCase(name) { it.name }
+
+    // Без дублей: существующая комплектация (без учёта регистра) или новая
+    suspend fun findOrInsert(carModelId: Long, name: String): Modification =
+        findByName(carModelId, name) ?: Modification(insert(carModelId, name), carModelId, name)
 
     suspend fun insert(carModelId: Long, name: String): Long =
         db.fetchAll(

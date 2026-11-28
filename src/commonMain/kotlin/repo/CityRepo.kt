@@ -6,6 +6,7 @@ import io.github.smyrgeorge.sqlx4k.RowMapper
 import io.github.smyrgeorge.sqlx4k.Statement
 import io.github.smyrgeorge.sqlx4k.ValueEncoderRegistry
 import io.github.smyrgeorge.sqlx4k.impl.extensions.asLong
+import util.findByNameIgnoreCase
 
 class CityRepo(private val db: Driver) {
 
@@ -44,10 +45,7 @@ class CityRepo(private val db: Driver) {
         ).getOrThrow()
 
     suspend fun findByName(name: String): City? =
-        db.fetchAll(
-            Statement.create("SELECT id, name FROM cities WHERE name = :name").bind("name", name),
-            Mapper,
-        ).getOrThrow().firstOrNull()
+        findAll().findByNameIgnoreCase(name) { it.name }
 
     suspend fun findById(id: Long): City? =
         db.fetchAll(

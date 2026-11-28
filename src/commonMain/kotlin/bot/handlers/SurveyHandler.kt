@@ -7,6 +7,8 @@ import dev.shivathapaa.logger.api.LoggerFactory
 import telegram.TgCallbackQuery
 import telegram.TgMessage
 import telegram.TgUser
+import util.MAX_NAME_LENGTH
+import util.normalizeName
 
 class SurveyHandler(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("SurveyHandler")
@@ -166,7 +168,8 @@ class SurveyHandler(private val ctx: BotContext) {
             ?.trim() ?: return
         ctx.tg.answerCallbackQuery(cb.id)
         val cityId = ctx.cityRepo.upsert(cityName)
-        completeRegistration(cb.message.messageId, cb.from, step.carModelId, step.sourceChatId, step.modificationId, cityId, cityName)
+        val storedName = ctx.cityRepo.findById(cityId)?.name ?: cityName
+        completeRegistration(cb.message.messageId, cb.from, step.carModelId, step.sourceChatId, step.modificationId, cityId, storedName)
     }
 
     // Callback: назад к шагу 1 (выбор комплектации)
@@ -193,18 +196,30 @@ class SurveyHandler(private val ctx: BotContext) {
     // Текстовые сообщения в личке
     suspend fun handleText(msg: TgMessage) {
         val userId = msg.from?.id ?: return
-        val text = msg.text?.trim() ?: return
+        val raw = msg.text?.trim() ?: return
         val s = ctx.stringsFor(msg.from.languageCode)
-        when (val step = ctx.state.get(userId)) {
+        val step = ctx.state.get(userId)
+        // Названия комплектаций и городов нормализуем; при неверном вводе шаг не меняется
+        val takesName = step is BotStep.AwaitModification || step is BotStep.EditModification ||
+            step is BotStep.AwaitCityText || step is BotStep.EditCityText ||
+            step is BotStep.AwaitNewModName || step is BotStep.AwaitRenameModification ||
+            step is BotStep.AwaitRenameCity
+        val name = normalizeName(raw)
+        if (takesName && name == null) {
+            ctx.tg.sendMessage(chatId = userId, text = s.invalidName(MAX_NAME_LENGTH))
+            return
+        }
+        val text = name ?: raw
+        when (step) {
             is BotStep.EditModification -> {
                 ctx.state.clear(userId)
-                val modId = ctx.modRepo.insert(step.carModelId, text)
-                ctx.ownerRepo.updateModification(step.ownerId, modId)
-                logger.info { "<f4a1d823> Modification updated via text user=$userId ownerId=${step.ownerId} mod=$text" }
-                ctx.tg.sendMessage(chatId = userId, text = s.modUpdatedTo(text))
+                val mod = ctx.modRepo.findOrInsert(step.carModelId, text)
+                ctx.ownerRepo.updateModification(step.ownerId, mod.id)
+                logger.info { "<f4a1d823> Modification updated via text user=$userId ownerId=${step.ownerId} mod=${mod.name}" }
+                ctx.tg.sendMessage(chatId = userId, text = s.modUpdatedTo(mod.name))
             }
             is BotStep.AwaitModification -> {
-                val modId = ctx.modRepo.insert(step.carModelId, text)
+                val modId = ctx.modRepo.findOrInsert(step.carModelId, text).id
                 ctx.state.set(userId, BotStep.AwaitCity(step.carModelId, step.sourceChatId, modId))
                 val topCities = ctx.cityRepo.topByModel(step.carModelId)
                 ctx.tg.sendMessage(

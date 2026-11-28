@@ -9,6 +9,7 @@ import telegram.InlineKeyboard
 import telegram.InlineButton
 import telegram.TgCallbackQuery
 import telegram.TgMessage
+import util.normalizeName
 
 class AdminHandler(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("AdminHandler")
@@ -309,7 +310,13 @@ class AdminHandler(private val ctx: BotContext) {
     suspend fun handleModRenameText(msg: TgMessage, modId: Long) {
         val userId = msg.from?.id ?: return
         val s = ctx.stringsFor(msg.from.languageCode)
-        val name = msg.text?.trim() ?: return
+        val name = normalizeName(msg.text) ?: return
+        val carModelId = ctx.modRepo.findById(modId)?.carModelId ?: return
+        val duplicate = ctx.modRepo.findByName(carModelId, name)
+        if (duplicate != null && duplicate.id != modId) {
+            ctx.tg.sendMessage(chatId = userId, text = s.modAlreadyExists(duplicate.name))
+            return
+        }
         logger.info { "<b3d8f012> Modification renamed id=$modId new_name=$name by user=$userId" }
         ctx.modRepo.rename(modId, name)
         ctx.tg.sendMessage(chatId = userId, text = s.modRenamed(name))
@@ -318,7 +325,12 @@ class AdminHandler(private val ctx: BotContext) {
     suspend fun handleNewModNameText(msg: TgMessage, carModelId: Long) {
         val userId = msg.from?.id ?: return
         val s = ctx.stringsFor(msg.from.languageCode)
-        val name = msg.text?.trim() ?: return
+        val name = normalizeName(msg.text) ?: return
+        val existing = ctx.modRepo.findByName(carModelId, name)
+        if (existing != null) {
+            ctx.tg.sendMessage(chatId = userId, text = s.modAlreadyExists(existing.name))
+            return
+        }
         logger.info { "<d7b2e894> New modification added by user=$userId model=$carModelId name=$name" }
         ctx.modRepo.insert(carModelId, name)
         val model = ctx.carModelRepo.findById(carModelId)
@@ -510,7 +522,7 @@ class AdminHandler(private val ctx: BotContext) {
     suspend fun handleCityRenameText(msg: TgMessage, cityId: Long) {
         val userId = msg.from?.id ?: return
         val s = ctx.stringsFor(msg.from.languageCode)
-        val name = msg.text?.trim() ?: return
+        val name = normalizeName(msg.text) ?: return
         val existing = ctx.cityRepo.findByName(name)
         if (existing != null && existing.id != cityId) {
             ctx.tg.sendMessage(chatId = userId, text = s.cityAlreadyExists(name))
