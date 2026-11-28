@@ -225,6 +225,7 @@ class ProfileHandler(private val ctx: BotContext) {
             return
         }
         logger.info { "<5f1b9d47> Car removed user=$userId ownerId=$ownerId" }
+        ctx.chatOwnerRepo.unlinkOwner(ownerId)
         ctx.ownerRepo.delete(ownerId)
         ctx.state.clear(userId)
         ctx.tg.answerCallbackQuery(cb.id, s.deleted)

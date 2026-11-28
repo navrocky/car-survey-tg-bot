@@ -91,9 +91,10 @@ class OwnerRepo(private val db: Driver) {
         db.execute(Statement.create("DELETE FROM owners WHERE id = :id").bind("id", ownerId)).getOrThrow()
     }
 
-    suspend fun countByModel(carModelId: Long): Long =
+    suspend fun countByModel(carModelId: Long, chatId: Long? = null): Long =
         db.fetchAll(
-            Statement.create("SELECT COUNT(*) AS cnt FROM owners WHERE car_model_id = :mid").bind("mid", carModelId),
+            Statement.create("SELECT COUNT(*) AS cnt FROM owners o ${chatJoin(chatId)} WHERE o.car_model_id = :mid")
+                .bind("mid", carModelId).bindChat(chatId),
             object : RowMapper<Long> {
                 override fun map(row: ResultSet.Row, converters: ValueEncoderRegistry) = row.get("cnt").asLong()
             },

@@ -59,6 +59,15 @@ class ChatRepo(private val db: Driver) {
                 Statement.create("UPDATE roll_calls SET chat_id = :new WHERE chat_id = :old")
                     .bind("new", newId).bind("old", oldId)
             ).getOrThrow()
+            // Копируем, а не UPDATE: участник мог уже отметиться под новым id
+            execute(
+                Statement.create(
+                    """INSERT INTO chat_owners (chat_id, owner_id)
+                       SELECT :new, owner_id FROM chat_owners WHERE chat_id = :old
+                       ON CONFLICT(chat_id, owner_id) DO NOTHING"""
+                ).bind("new", newId).bind("old", oldId)
+            ).getOrThrow()
+            execute(Statement.create("DELETE FROM chat_owners WHERE chat_id = :old").bind("old", oldId)).getOrThrow()
             execute(Statement.create("DELETE FROM chats WHERE id = :old").bind("old", oldId)).getOrThrow()
         }
         return true

@@ -88,6 +88,22 @@ private val postgresMigrations: List<MigrationFile> = listOf(
         );
         """.trimIndent(),
     ),
+    MigrationFile(
+        "006_chat_owners.sql",
+        """
+        CREATE TABLE IF NOT EXISTS chat_owners (
+            chat_id    BIGINT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+            owner_id   BIGINT NOT NULL REFERENCES owners(id) ON DELETE CASCADE,
+            created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (chat_id, owner_id)
+        );
+        CREATE INDEX IF NOT EXISTS chat_owners_owner_idx ON chat_owners(owner_id);
+        INSERT INTO chat_owners (chat_id, owner_id)
+        SELECT c.id, o.id
+        FROM owners o JOIN chats c ON c.car_model_id = o.car_model_id
+        WHERE (SELECT COUNT(*) FROM chats c2 WHERE c2.car_model_id = o.car_model_id) = 1;
+        """.trimIndent(),
+    ),
 )
 
 private val sqliteMigrations: List<MigrationFile> = listOf(
@@ -205,6 +221,22 @@ private val sqliteMigrations: List<MigrationFile> = listOf(
             created_at   TEXT NOT NULL DEFAULT (datetime('now')),
             PRIMARY KEY (roll_call_id, telegram_id)
         );
+        """.trimIndent(),
+    ),
+    MigrationFile(
+        "006_chat_owners.sql",
+        """
+        CREATE TABLE IF NOT EXISTS chat_owners (
+            chat_id    INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+            owner_id   INTEGER NOT NULL REFERENCES owners(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY (chat_id, owner_id)
+        );
+        CREATE INDEX IF NOT EXISTS chat_owners_owner_idx ON chat_owners(owner_id);
+        INSERT INTO chat_owners (chat_id, owner_id)
+        SELECT c.id, o.id
+        FROM owners o JOIN chats c ON c.car_model_id = o.car_model_id
+        WHERE (SELECT COUNT(*) FROM chats c2 WHERE c2.car_model_id = o.car_model_id) = 1;
         """.trimIndent(),
     ),
 )

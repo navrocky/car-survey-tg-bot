@@ -41,7 +41,7 @@ interface Strings {
 
     val welcome: String
     val chatNotConfiguredPrivate: String
-    fun alreadyRegistered(model: String, mod: String, city: String): String
+    fun alreadyRegistered(chatTitle: String, model: String, mod: String, city: String): String
     fun step1SelectMod(firstName: String, model: String): String
     val step1Back: String
     val step2SelectCity: String
@@ -147,6 +147,15 @@ interface Strings {
     fun moreCity(count: Int): String
     fun allCitiesHeader(model: String): String
     val chatNotConfiguredStats: String
+    fun statsPair(model: String, local: String, global: String): String
+    fun statsLocalHeader(chatTitle: String, total: Long): String
+    fun statsGlobalHeader(total: Long): String
+    fun statsSection(header: String, cities: String, mods: String): String
+    val btnAllGroupCities: String
+    fun btnGroupStats(chatTitle: String): String
+    fun statsOpenPrivatePrompt(mention: String): String
+    val btnOpenStats: String
+    val statsNoAccess: String
 }
 
 // ─── Русский ──────────────────────────────────────────────────────────────────
@@ -186,8 +195,9 @@ object RuStrings : Strings {
 
     override val welcome = "Привет! Я бот для переклички владельцев авто 🚗\nЧтобы зарегистрироваться, перейди в чат своего авто-клуба и введи /checkin."
     override val chatNotConfiguredPrivate = "⚠️ Чат не настроен. Обратись к администратору группы."
-    override fun alreadyRegistered(model: String, mod: String, city: String) =
-        "✅ Ты уже зарегистрирован как владелец <b>${model.escapeHtml()}</b>.\nКомплектация: <b>${mod.escapeHtml()}</b>\nГород: <b>${city.escapeHtml()}</b>"
+    override fun alreadyRegistered(chatTitle: String, model: String, mod: String, city: String) =
+        "✅ Ты учтён в группе <b>${chatTitle.escapeHtml()}</b>.\n" +
+        "Ты уже зарегистрирован как владелец <b>${model.escapeHtml()}</b>.\nКомплектация: <b>${mod.escapeHtml()}</b>\nГород: <b>${city.escapeHtml()}</b>"
     override fun step1SelectMod(firstName: String, model: String) =
         "Привет, ${firstName.escapeHtml()}! 👋 Регистрирую тебя как владельца <b>${model.escapeHtml()}</b>.\n\nШаг 1/2 — Выбери комплектацию:"
     override val step1Back = "Шаг 1/2 — Выбери комплектацию:"
@@ -289,6 +299,17 @@ object RuStrings : Strings {
     override fun moreCity(count: Int) = "\n…ещё $count городов"
     override fun allCitiesHeader(model: String) = "📄 Все города — <b>${model.escapeHtml()}</b>:\n\n"
     override val chatNotConfiguredStats = "⚠️ Чат не настроен. Используй /setup."
+    override fun statsPair(model: String, local: String, global: String) =
+        "📊 <b>${model.escapeHtml()}</b>\n\n$local\n\n$global"
+    override fun statsLocalHeader(chatTitle: String, total: Long) = "👥 <b>${chatTitle.escapeHtml()}</b> — $total владельцев"
+    override fun statsGlobalHeader(total: Long) = "🌍 <b>Все группы</b> — $total владельцев"
+    override fun statsSection(header: String, cities: String, mods: String) =
+        "$header\n\nПо городам:\n$cities\n\nПо комплектациям:\n$mods"
+    override val btnAllGroupCities = "📄 Все города группы"
+    override fun btnGroupStats(chatTitle: String) = "👥 По группе «$chatTitle»"
+    override fun statsOpenPrivatePrompt(mention: String) = "${mention.escapeHtml()}, статистика — в личке с ботом:"
+    override val btnOpenStats = "📊 Открыть статистику"
+    override val statsNoAccess = "⛔ Статистика этой группы доступна только её участникам."
 
     private fun langName(lang: String) = if (lang == "ru") "Русский" else "English"
 }
@@ -330,8 +351,9 @@ object EnStrings : Strings {
 
     override val welcome = "Hi! I'm a bot for car club roll calls 🚗\nTo register, join your car club chat and type /checkin."
     override val chatNotConfiguredPrivate = "⚠️ Chat not configured. Please contact the group administrator."
-    override fun alreadyRegistered(model: String, mod: String, city: String) =
-        "✅ You're already registered as a <b>${model.escapeHtml()}</b> owner.\nTrim: <b>${mod.escapeHtml()}</b>\nCity: <b>${city.escapeHtml()}</b>"
+    override fun alreadyRegistered(chatTitle: String, model: String, mod: String, city: String) =
+        "✅ You're counted in <b>${chatTitle.escapeHtml()}</b>.\n" +
+        "You're already registered as a <b>${model.escapeHtml()}</b> owner.\nTrim: <b>${mod.escapeHtml()}</b>\nCity: <b>${city.escapeHtml()}</b>"
     override fun step1SelectMod(firstName: String, model: String) =
         "Hi, ${firstName.escapeHtml()}! 👋 Registering you as a <b>${model.escapeHtml()}</b> owner.\n\nStep 1/2 — Choose your trim:"
     override val step1Back = "Step 1/2 — Choose your trim:"
@@ -433,6 +455,17 @@ object EnStrings : Strings {
     override fun moreCity(count: Int) = "\n…$count more cities"
     override fun allCitiesHeader(model: String) = "📄 All cities — <b>${model.escapeHtml()}</b>:\n\n"
     override val chatNotConfiguredStats = "⚠️ Chat not configured. Use /setup."
+    override fun statsPair(model: String, local: String, global: String) =
+        "📊 <b>${model.escapeHtml()}</b>\n\n$local\n\n$global"
+    override fun statsLocalHeader(chatTitle: String, total: Long) = "👥 <b>${chatTitle.escapeHtml()}</b> — $total owners"
+    override fun statsGlobalHeader(total: Long) = "🌍 <b>All groups</b> — $total owners"
+    override fun statsSection(header: String, cities: String, mods: String) =
+        "$header\n\nBy city:\n$cities\n\nBy trim:\n$mods"
+    override val btnAllGroupCities = "📄 All group cities"
+    override fun btnGroupStats(chatTitle: String) = "👥 Group “$chatTitle”"
+    override fun statsOpenPrivatePrompt(mention: String) = "${mention.escapeHtml()}, see the statistics in a private chat:"
+    override val btnOpenStats = "📊 Open statistics"
+    override val statsNoAccess = "⛔ This group's statistics are available to its members only."
 
     private fun langName(lang: String) = if (lang == "ru") "Русский" else "English"
 }

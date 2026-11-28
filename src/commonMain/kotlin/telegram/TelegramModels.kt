@@ -79,8 +79,11 @@ data class InlineButton(
 data class TgChatMember(
     val user: TgUser,
     val status: String,
+    // Заполняется только для status == "restricted"
+    @SerialName("is_member") val isMember: Boolean? = null,
 ) {
     val isAdmin: Boolean get() = status == "administrator" || status == "creator"
+    val isInChat: Boolean get() = isAdmin || status == "member" || (status == "restricted" && isMember == true)
 }
 
 fun TgMessage.isPrivate() = chat.type == "private"

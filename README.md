@@ -107,6 +107,8 @@ Grant the bot the following permissions:
 
 Only group administrators (or `SUPERADMIN_IDS`) can run `/setup`; the rights are checked both in the group and again in the private chat.
 
+**Statistics:** a group view shows the owners who checked in from this group and all owners of the car model (only the former when they are the same). One person can `/checkin` in several groups: they count in each of them, but only once overall.
+
 **Groups with topics (forum):** the bot replies to `/setup`, `/checkin` and `/stats` in the topic where the command was sent. Roll calls are posted to the topic where `/setup` was last run (run it in General to post roll calls there).
 
 ## Bot Commands
@@ -117,7 +119,7 @@ Only group administrators (or `SUPERADMIN_IDS`) can run `/setup`; the rights are
 |------------|-------------|-------------------------------------------------------------|
 | `/setup`   | Admin       | Link chat to a car model (opens dialog in private chat)     |
 | `/checkin` | Everyone    | Register your car (redirects to private chat)               |
-| `/stats`   | Everyone    | Statistics for this chat's car model                        |
+| `/stats`   | Admin       | Posts statistics to the group; other members get it in private |
 
 ### In private chat with the bot
 
@@ -125,5 +127,5 @@ Only group administrators (or `SUPERADMIN_IDS`) can run `/setup`; the rights are
 |------------|-------------|-------------------------------------------------------------|
 | `/start`   | Everyone    | Entry point for deep-link registration                      |
 | `/me`      | Everyone    | Profile: list of cars, edit, delete                         |
-| `/stats`   | Everyone    | Statistics (select model if multiple cars registered)       |
+| `/stats`   | Everyone    | Statistics (select model if multiple cars registered), with a button per group |
 | `/admin`   | Admin       | Control panel: roll calls, car models, modifications, cities (cities — superadmin only) |

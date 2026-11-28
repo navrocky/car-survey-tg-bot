@@ -186,16 +186,15 @@ class UpdateRouter(private val ctx: BotContext) {
 
             // Stats
             "stats_model"     -> ctx.stats.onModelSelected(cb, long(1))
-            "stats_cities"    -> ctx.stats.onFullCities(cb, long(1))
+            // у старых кнопок второго параметра нет — это все города модели
+            "stats_cities"    -> ctx.stats.onFullCities(cb, long(1), long(2).takeIf { it != 0L })
+            "stats_chat"      -> ctx.stats.onChatStats(cb, long(1))
             "stats_inline"    -> {
                 val owners = ctx.ownerRepo.findAllByUser(cb.from.id)
                 if (owners.size == 1) ctx.stats.onModelSelected(cb, owners.first().carModelId)
                 else ctx.tg.answerCallbackQuery(cb.id, ctx.stringsFor(cb.from.languageCode).chooseModelForStats)
             }
-            "stats_admin"     -> {
-                val chat = ctx.chatRepo.findById(long(1)) ?: return
-                ctx.stats.onModelSelected(cb, chat.carModelId)
-            }
+            "stats_admin"     -> ctx.stats.onChatStats(cb, long(1))
 
             "noop"  -> ctx.tg.answerCallbackQuery(cb.id)
             else    -> ctx.tg.answerCallbackQuery(cb.id)

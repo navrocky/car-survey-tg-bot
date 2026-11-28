@@ -35,6 +35,10 @@ class SurveyHandler(private val ctx: BotContext) {
                 logger.info { "<2a7d4f93> Checkin deep-link user=$userId chat=$chatId" }
                 startCheckinFlow(msg, chatId)
             }
+            payload.startsWith("stats_") -> {
+                val chatId = payload.removePrefix("stats_").toLongOrNull() ?: run { sendWelcome(msg); return }
+                ctx.stats.showChatStats(userId, chatId, ctx.stringsFor(msg.from.languageCode))
+            }
             payload.startsWith("setup_") -> {
                 // setup_<chatId>[_<threadId>]; chatId отрицательный, '-' в payload допустим
                 val parts = payload.removePrefix("setup_").split("_")
@@ -70,12 +74,15 @@ class SurveyHandler(private val ctx: BotContext) {
         val existing = ctx.ownerRepo.findByUserAndModel(userId, chat.carModelId)
         if (existing != null) {
             logger.debug { "<e1f7c439> User=$userId already registered for model=${chat.carModelId}" }
-            markCheckedIn(chatId, userId)
+            markCheckedIn(chatId, userId, existing.id)
             val mod = existing.modificationId?.let { ctx.modRepo.findById(it) }
             val city = existing.cityId?.let { ctx.cityRepo.findById(it) }
             ctx.tg.sendMessage(
                 chatId = userId,
-                text = s.alreadyRegistered(modelName, mod?.name ?: "—", city?.name ?: "—"),
+                text = s.alreadyRegistered(
+                    chat.title?.takeIf { it.isNotBlank() } ?: ctx.chatDisplayTitle(chatId),
+                    modelName, mod?.name ?: "—", city?.name ?: "—",
+                ),
                 markup = Keyboards.ownerActions(existing.id, s),
             )
             return
@@ -274,8 +281,16 @@ class SurveyHandler(private val ctx: BotContext) {
         }
     }
 
-    // Пользователь отметился в группе: учитываем его в идущей перекличке
-    private suspend fun markCheckedIn(chatId: Long, userId: Long) {
+    // Пользователь отметился в группе: учитываем его в статистике группы и в идущей перекличке
+    private suspend fun markCheckedIn(chatId: Long, userId: Long, ownerId: Long) {
+        // Чата уже может не быть (сменил id), а по чужой ссылке может прийти не участник группы.
+        // Если Telegram не отвечает на вопрос об участии, считаем участником.
+        if (ctx.chatRepo.findById(chatId) == null) return
+        if (ctx.isInChat(chatId, userId) == false) {
+            logger.info { "<d83a5f2c> Check-in not counted: user=$userId is not in chat=$chatId" }
+            return
+        }
+        ctx.chatOwnerRepo.link(chatId, ownerId)
         ctx.rollCallRepo.findActive(chatId)?.let { ctx.rollCallRepo.addParticipant(it.id, userId) }
     }
 
@@ -295,7 +310,7 @@ class SurveyHandler(private val ctx: BotContext) {
         val mod = ctx.modRepo.findById(modificationId)
         logger.info { "<3d0c7f4e> Registration complete user=$userId model=${model?.name} mod=${mod?.name} city=$cityName" }
 
-        ctx.ownerRepo.upsert(
+        val ownerId = ctx.ownerRepo.upsert(
             telegramId = userId,
             carModelId = carModelId,
             username = user.username,
@@ -304,7 +319,7 @@ class SurveyHandler(private val ctx: BotContext) {
             cityId = cityId,
         )
 
-        markCheckedIn(sourceChatId, userId)
+        markCheckedIn(sourceChatId, userId, ownerId)
 
         ctx.tg.editMessageText(
             chatId = userId,

@@ -165,9 +165,23 @@ object Keyboards {
         return InlineKeyboard(rows)
     }
 
-    fun statsFull(carModelId: Long, s: Strings): InlineKeyboard = InlineKeyboard(listOf(
-        listOf(InlineButton(s.btnAllCities, callbackData = "stats_cities:$carModelId")),
-    ))
+    // localChatId/localMore — кнопка городов группы; globalMore — всех городов; groups — (chatId, название)
+    fun stats(
+        carModelId: Long,
+        localChatId: Long?,
+        localMore: Boolean,
+        globalMore: Boolean,
+        groups: List<Pair<Long, String>>,
+        s: Strings,
+    ): InlineKeyboard? {
+        val rows = mutableListOf<List<InlineButton>>()
+        if (localChatId != null && localMore) {
+            rows += listOf(InlineButton(s.btnAllGroupCities, callbackData = "stats_cities:$carModelId:$localChatId"))
+        }
+        if (globalMore) rows += listOf(InlineButton(s.btnAllCities, callbackData = "stats_cities:$carModelId:0"))
+        rows += groups.map { (id, title) -> listOf(InlineButton(s.btnGroupStats(title), callbackData = "stats_chat:$id")) }
+        return if (rows.isEmpty()) null else InlineKeyboard(rows)
+    }
 
     fun modDeleteList(mods: List<Modification>, chatId: Long, s: Strings): InlineKeyboard {
         val rows = mods.map { listOf(InlineButton("🗑 ${it.name}", callbackData = "mod_del:${chatId}:${it.id}")) }

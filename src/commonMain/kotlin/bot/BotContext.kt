@@ -27,6 +27,7 @@ class BotContext(
     val cityRepo       = CityRepo(db)
     val chatRepo       = ChatRepo(db)
     val ownerRepo      = OwnerRepo(db)
+    val chatOwnerRepo  = ChatOwnerRepo(db)
     val statsRepo      = StatsRepo(db)
     val rollCallRepo   = RollCallRepo(db)
     val state          = StateManager()
@@ -55,6 +56,16 @@ class BotContext(
         adminCache[key] = AdminStatus(isAdmin, TimeSource.Monotonic.markNow())
         return isAdmin
     }
+
+    // true/false — Telegram подтвердил, состоит ли пользователь в группе; null — узнать не удалось
+    suspend fun isInChat(chatId: Long, userId: Long): Boolean? =
+        runCatching { tg.getChatMember(chatId, userId).isInChat }.getOrNull()
+
+    // Кому в личке можно показать статистику группы: админам, учтённым в ней и её участникам
+    suspend fun canViewChatStats(chat: Chat, userId: Long): Boolean =
+        isChatAdmin(chat.id, userId) ||
+            chat.id in chatOwnerRepo.chatIdsOfUser(userId, chat.carModelId) ||
+            isInChat(chat.id, userId) == true
 
     // Настроенные группы, которыми пользователь может управлять; права запрашиваются параллельно
     suspend fun adminChatsOf(userId: Long): List<Chat> = coroutineScope {
