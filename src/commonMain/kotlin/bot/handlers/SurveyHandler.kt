@@ -28,6 +28,10 @@ class SurveyHandler(private val ctx: BotContext) {
                 val chatId = parts[1].toLongOrNull() ?: run { sendWelcome(msg); return }
                 val senderId = parts.getOrNull(2)?.toLongOrNull()
                 if (senderId != null) ctx.checkin.deleteIfPending(senderId)
+                // В старых ссылках темы нет
+                parts.getOrNull(3)?.toIntOrNull()?.let { thread ->
+                    ctx.checkin.rememberTopic(userId, chatId, thread.takeIf { it != 0 })
+                }
                 logger.info { "<2a7d4f93> Checkin deep-link user=$userId chat=$chatId" }
                 startCheckinFlow(msg, chatId)
             }
@@ -301,12 +305,16 @@ class SurveyHandler(private val ctx: BotContext) {
             markup = Keyboards.registered(sUser),
         )
 
-        // Уведомление в группу — на языке группы
-        val chatLang = ctx.chatRepo.findById(sourceChatId)?.lang
-        val sGroup = ctx.stringsFor(chatLang)
-        ctx.tg.sendMessage(
-            chatId = sourceChatId,
-            text = sGroup.newMemberRegistered(user.displayName, user.mention, mod?.name ?: "?", cityName),
-        )
+        // Уведомление в группу — на языке группы, в тему, откуда пришли
+        val chat = ctx.chatRepo.findById(sourceChatId) ?: return
+        val text = ctx.stringsFor(chat.lang)
+            .newMemberRegistered(user.displayName, user.mention, mod?.name ?: "?", cityName)
+        val threadId = ctx.checkin.replyTopic(userId, chat)
+        runCatching { ctx.tg.sendMessage(chatId = chat.id, text = text, threadId = threadId) }
+            .getOrElse { e ->
+                if (threadId == null) throw e
+                logger.warn(throwable = e) { "<a7c3e591> Cannot post to thread=$threadId chat=${chat.id}, falling back to General" }
+                ctx.tg.sendMessage(chatId = chat.id, text = text)
+            }
     }
 }

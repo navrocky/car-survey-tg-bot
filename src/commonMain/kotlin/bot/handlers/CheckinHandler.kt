@@ -4,6 +4,7 @@ import bot.BotContext
 import dev.shivathapaa.logger.api.LoggerFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import repo.Chat
 import telegram.InlineButton
 import telegram.InlineKeyboard
 import telegram.TgMessage
@@ -31,7 +32,8 @@ class CheckinHandler(private val ctx: BotContext) {
         val senderMention = msg.from.mention
         logger.info { "<c2b9e470> Checkin initiated chat=${msg.chat.id} user=$senderId model=${model?.name}" }
 
-        val url = "https://t.me/${ctx.config.botUsername}?start=checkin_${msg.chat.id}_$senderId"
+        // Последнее поле — тема, где написан /checkin (0 = General)
+        val url = "https://t.me/${ctx.config.botUsername}?start=checkin_${msg.chat.id}_${senderId}_${msg.topicId() ?: 0}"
 
         val reply = ctx.tg.sendMessage(
             chatId = msg.chat.id,
@@ -48,6 +50,17 @@ class CheckinHandler(private val ctx: BotContext) {
             pendingCheckinMsg.remove(senderId)?.let { deleteCheckinMessages(it) }
         }
     }
+
+    // Тема, откуда пользователь пришёл на регистрацию: (userId, chatId) → тема (null = General)
+    private val sourceTopics = mutableMapOf<Pair<Long, Long>, Int?>()
+
+    fun rememberTopic(userId: Long, chatId: Long, threadId: Int?) {
+        sourceTopics[userId to chatId] = threadId
+    }
+
+    // Куда писать в группу о регистрации. Для старых ссылок и после рестарта — тема из /setup
+    fun replyTopic(userId: Long, chat: Chat): Int? =
+        if (sourceTopics.containsKey(userId to chat.id)) sourceTopics[userId to chat.id] else chat.threadId
 
     suspend fun deleteIfPending(senderId: Long) {
         pendingCheckinMsg.remove(senderId)?.let { deleteCheckinMessages(it) }
