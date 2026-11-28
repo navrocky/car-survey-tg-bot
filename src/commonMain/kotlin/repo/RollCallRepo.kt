@@ -24,7 +24,7 @@ class RollCallRepo(private val db: Driver) {
     suspend fun findActive(chatId: Long): RollCall? =
         db.fetchAll(
             Statement.create(
-                "SELECT id, chat_id, message_id, active FROM roll_calls WHERE chat_id = :cid AND active = 1"
+                "SELECT id, chat_id, message_id, active FROM roll_calls WHERE chat_id = :cid AND active = TRUE"
             ).bind("cid", chatId),
             Mapper,
         ).getOrThrow().firstOrNull()
@@ -50,7 +50,7 @@ class RollCallRepo(private val db: Driver) {
     suspend fun close(rollCallId: Long) {
         db.execute(
             Statement.create(
-                "UPDATE roll_calls SET active = 0, closed_at = datetime('now') WHERE id = :id"
+                "UPDATE roll_calls SET active = FALSE, closed_at = CURRENT_TIMESTAMP WHERE id = :id"
             ).bind("id", rollCallId),
         ).getOrThrow()
     }

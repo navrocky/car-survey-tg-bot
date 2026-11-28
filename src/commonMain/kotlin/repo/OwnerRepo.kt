@@ -57,7 +57,7 @@ class OwnerRepo(private val db: Driver) {
                      display_name = excluded.display_name,
                      modification_id = excluded.modification_id,
                      city_id = excluded.city_id,
-                     updated_at = datetime('now')
+                     updated_at = CURRENT_TIMESTAMP
                    RETURNING id"""
             )
                 .bind("tid", telegramId)
@@ -74,7 +74,7 @@ class OwnerRepo(private val db: Driver) {
     suspend fun updateModification(ownerId: Long, modificationId: Long) {
         db.execute(
             Statement.create(
-                "UPDATE owners SET modification_id = :mid, updated_at = datetime('now') WHERE id = :id"
+                "UPDATE owners SET modification_id = :mid, updated_at = CURRENT_TIMESTAMP WHERE id = :id"
             ).bind("mid", modificationId).bind("id", ownerId),
         ).getOrThrow()
     }
@@ -82,7 +82,7 @@ class OwnerRepo(private val db: Driver) {
     suspend fun updateCity(ownerId: Long, cityId: Long) {
         db.execute(
             Statement.create(
-                "UPDATE owners SET city_id = :cid, updated_at = datetime('now') WHERE id = :id"
+                "UPDATE owners SET city_id = :cid, updated_at = CURRENT_TIMESTAMP WHERE id = :id"
             ).bind("cid", cityId).bind("id", ownerId),
         ).getOrThrow()
     }
