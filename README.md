@@ -95,7 +95,14 @@ There is no need for `/setcommands`: on startup the bot sets the command menus i
 | private chat | everyone | `/me`, `/stats` |
 | private chat | superadmins; group administrators after `/setup` or `/admin` | `/me`, `/stats`, `/admin` |
 
-Group commands are [ephemeral](https://core.telegram.org/bots/api#ephemeral-messages-and-commands): the command and the bot's reply are visible only to the sender, so nothing has to be deleted and no administrator rights are needed. If a command arrives as a regular message (or an ephemeral reply fails), the bot answers publicly and cleans up as before. An administrator's `/stats` result and roll calls stay visible to everyone.
+Group commands are [ephemeral](https://core.telegram.org/bots/api#ephemeral-messages-and-commands): the command and the bot's reply are visible only to the sender, administrators included, so nothing has to be deleted and no administrator rights are needed. A hidden command is never answered publicly: if the ephemeral reply fails, the bot sends nothing and logs a warning.
+
+A command that arrives as a regular message is answered the regular way:
+- `/setup`, `/checkin` — a reply in the group, removed later if the user doesn't open the private chat
+- `/stats` — an administrator's result is posted to the group and stays; other members get it in private
+- `/who`, `/city` — in private; an anonymous administrator gets a temporary reply in the group
+
+Roll calls are visible to everyone.
 
 ### 2. Add the bot to a group
 
@@ -130,7 +137,7 @@ Only group administrators (or `SUPERADMIN_IDS`) can run `/setup`; the rights are
 | `/checkin` | Everyone    | Register your car (redirects to private chat)               |
 | `/who`     | Everyone    | A member's car, trim and city, visible only to the sender: reply to their message or `/who @username`; without either — your own |
 | `/city`    | Everyone    | Members of this group from a city, visible only to the sender: `/city <name>`, or choose from buttons |
-| `/stats`   | Admin       | Posts statistics to the group; other members get it in private |
+| `/stats`   | Everyone    | Statistics, visible only to the sender (sent as a regular message: an administrator posts it to the group, others get it in private) |
 
 ### In private chat with the bot
 
