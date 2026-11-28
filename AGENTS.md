@@ -81,6 +81,15 @@ error("<f4b7e209> Unknown DB_DRIVER '${config.dbDriver}'")
 | `f4b7e209` | Database.kt | Unknown DB driver |
 | `8c3a5d61` | Migrations.kt | Unknown DB driver |
 | `2e0f9b74` | Env.kt | Missing env variable |
+| `5e2a9c17` | UpdateRouter.kt | Chat migrated to supergroup |
+| `8b4f1d63` | TelegramClient.kt | Plain-text fallback |
+| `c9d27e04` | AdminHandler.kt | Admin panel rejected |
+| `f1a6b385` | UpdateRouter.kt | Callback rejected (not admin) |
+| `a7c3e591` | SurveyHandler.kt | Registration notice thread fallback |
+| `d83a5f2c` | SurveyHandler.kt | Check-in not counted (not in chat) |
+| `6c1e9b48` | StatsHandler.kt | Cannot delete /stats command |
+| `b25d7e90` | StatsHandler.kt | Failed to delete stats prompt |
+| `2f7c4a1e` | StatsHandler.kt | Chat stats rejected |
 
 ## Архитектура
 
