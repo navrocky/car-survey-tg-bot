@@ -9,6 +9,7 @@ import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.*
 import util.env
 
@@ -60,6 +61,7 @@ class TelegramClient(token: String) {
         parseMode: String? = "HTML",
         disableNotification: Boolean = false,
         threadId: Int? = null,
+        ephemeral: Ephemeral? = null,
     ): TgMessage = withPlainTextFallback(parseMode) { mode ->
         post<TgMessage>("sendMessage") {
             put("chat_id", chatId)
@@ -68,6 +70,15 @@ class TelegramClient(token: String) {
             if (mode != null) put("parse_mode", mode)
             if (markup != null) put("reply_markup", json.encodeToString(InlineKeyboard.serializer(), markup))
             if (disableNotification) put("disable_notification", true)
+            if (ephemeral != null) {
+                put("ephemeral_message_parameters", buildJsonObject {
+                    ephemeral.receiverId?.let { put("receiver_user_id", it) }
+                    ephemeral.callbackQueryId?.let { put("callback_query_id", it) }
+                })
+                ephemeral.replyToId?.let { id ->
+                    put("reply_parameters", buildJsonObject { put("ephemeral_message_id", id) })
+                }
+            }
         }
     }
 
@@ -120,6 +131,14 @@ class TelegramClient(token: String) {
     suspend fun getChat(chatId: Long): TgChat {
         return post<TgChat>("getChat") {
             put("chat_id", chatId)
+        }
+    }
+
+    suspend fun setMyCommands(commands: List<BotCommand>, scopeType: String, languageCode: String? = null) {
+        post<Boolean>("setMyCommands") {
+            put("commands", json.encodeToString(ListSerializer(BotCommand.serializer()), commands))
+            put("scope", buildJsonObject { put("type", scopeType) })
+            if (languageCode != null) put("language_code", languageCode)
         }
     }
 

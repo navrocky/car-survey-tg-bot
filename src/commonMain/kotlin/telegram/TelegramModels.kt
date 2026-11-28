@@ -26,6 +26,8 @@ data class TgMessage(
     @SerialName("new_chat_members") val newChatMembers: List<TgUser>? = null,
     @SerialName("message_thread_id") val messageThreadId: Int? = null,
     @SerialName("is_topic_message") val isTopicMessage: Boolean = false,
+    // Заполнено у эфемерных сообщений (видны только одному участнику и боту); messageId у них 0
+    @SerialName("ephemeral_message_id") val ephemeralMessageId: Int? = null,
     // Заполнено, если сообщение отправлено от имени чата (анонимный админ группы)
     @SerialName("sender_chat") val senderChat: TgChat? = null,
     // Группа превращена в супергруппу (например, при включении тем) — у неё новый id.
@@ -73,6 +75,21 @@ data class InlineButton(
     val text: String,
     @SerialName("callback_data") val callbackData: String? = null,
     val url: String? = null,
+)
+
+@Serializable
+data class BotCommand(
+    val command: String,
+    val description: String,
+    @SerialName("is_ephemeral") val isEphemeral: Boolean = false,
+)
+
+// Адресат эфемерного сообщения. Не будучи админом, бот может отправить его только в течение 15 секунд:
+// ответом на эфемерную команду (receiverId + replyToId) или на нажатие кнопки (callbackQueryId)
+data class Ephemeral(
+    val receiverId: Long? = null,
+    val replyToId: Int? = null,
+    val callbackQueryId: String? = null,
 )
 
 @Serializable

@@ -9,7 +9,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import repo.*
+import telegram.Ephemeral
+import telegram.InlineKeyboard
 import telegram.TelegramClient
+import telegram.TgMessage
+import telegram.topicId
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -87,6 +91,24 @@ class BotContext(
     // Доступ к общим разделам админ-панели: суперадмин или админ хотя бы одной настроенной группы
     suspend fun isAnyChatAdmin(userId: Long): Boolean =
         isSuperAdmin(userId) || adminChatsOf(userId).isNotEmpty()
+
+    // Ответ автору эфемерной команды, видимый только ему.
+    // false — команда обычная (или от анонимного админа) либо отправить не вышло: отвечаем по-обычному
+    suspend fun replyEphemeral(msg: TgMessage, text: String, markup: InlineKeyboard? = null): Boolean {
+        val commandId = msg.ephemeralMessageId ?: return false
+        val user = msg.from?.takeUnless { it.isBot } ?: return false
+        return runCatching {
+            tg.sendMessage(
+                chatId = msg.chat.id,
+                text = text,
+                markup = markup,
+                threadId = msg.topicId(),
+                ephemeral = Ephemeral(receiverId = user.id, replyToId = commandId),
+            )
+        }
+            .onFailure { logger.warn { "<9a3e6c14> Cannot send ephemeral reply chat=${msg.chat.id} user=${user.id}: ${it.message}" } }
+            .isSuccess
+    }
 
     fun stringsFor(languageCode: String?): Strings =
         if (languageCode?.lowercase()?.startsWith("ru") == true) RuStrings else EnStrings

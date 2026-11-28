@@ -36,6 +36,7 @@ class SetupHandler(private val ctx: BotContext) {
         // может только админ. Реальная проверка всё равно повторяется в личке по тому, кто нажал кнопку.
         if (!msg.isFromAnonymousAdmin() && !ctx.isChatAdmin(chatId, userId)) {
             logger.info { "<e7c41a09> Setup rejected: not admin chat=$chatId user=$userId" }
+            if (ctx.replyEphemeral(msg, s.setupAdminsOnly)) return
             val sent = ctx.tg.sendMessage(chatId = chatId, text = s.setupAdminsOnly, threadId = threadId)
             ctx.scope.launch {
                 delay((ctx.config.msgDeleteDelaySec * 1000).milliseconds)
@@ -47,10 +48,13 @@ class SetupHandler(private val ctx: BotContext) {
         logger.info { "<7f0d5b63> Setup initiated chat=$chatId thread=$threadId user=$userId" }
         val payload = "setup_$chatId" + (threadId?.let { "_$it" } ?: "")
         val url = "https://t.me/${ctx.config.botUsername}?start=$payload"
+        val markup = InlineKeyboard(listOf(listOf(InlineButton(text = s.setupOpenPrivateBtn, url = url))))
+        // Эфемерное приглашение никому не мешает — удалять его по таймеру не нужно
+        if (ctx.replyEphemeral(msg, s.setupOpenPrivatePrompt, markup)) return
         val sent = ctx.tg.sendMessage(
             chatId = chatId,
             text = s.setupOpenPrivatePrompt,
-            markup = InlineKeyboard(listOf(listOf(InlineButton(text = s.setupOpenPrivateBtn, url = url)))),
+            markup = markup,
             threadId = threadId,
         )
         val key = userId to chatId
@@ -96,8 +100,11 @@ class SetupHandler(private val ctx: BotContext) {
     }
 
     private suspend fun deleteSetupMessages(p: PendingSetup) {
-        runCatching { ctx.tg.deleteMessage(p.chatId, p.cmdMsgId) }
-            .onFailure { logger.debug { "<3a1b9e72> Cannot delete /setup cmd msg=${p.cmdMsgId} chat=${p.chatId} (no permission)" } }
+        // У эфемерной команды id 0 — в чате её никто, кроме автора, не видит
+        if (p.cmdMsgId != 0) {
+            runCatching { ctx.tg.deleteMessage(p.chatId, p.cmdMsgId) }
+                .onFailure { logger.debug { "<3a1b9e72> Cannot delete /setup cmd msg=${p.cmdMsgId} chat=${p.chatId} (no permission)" } }
+        }
         runCatching { ctx.tg.deleteMessage(p.chatId, p.botMsgId) }
             .onFailure { logger.warn(throwable = it) { "<5c2d8f41> Failed to delete setup prompt msg=${p.botMsgId} chat=${p.chatId}" } }
     }

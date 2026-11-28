@@ -24,6 +24,7 @@ class CheckinHandler(private val ctx: BotContext) {
         if (chat == null) {
             logger.debug { "<f86a2d15> Checkin: chat=${msg.chat.id} not configured" }
             val s = ctx.stringsFor(null)
+            if (ctx.replyEphemeral(msg, s.chatNotConfiguredGroup)) return
             ctx.tg.sendMessage(chatId = msg.chat.id, text = s.chatNotConfiguredGroup, threadId = msg.topicId())
             return
         }
@@ -36,10 +37,14 @@ class CheckinHandler(private val ctx: BotContext) {
         // Последнее поле — тема, где написан /checkin (0 = General)
         val url = "https://t.me/${ctx.config.botUsername}?start=checkin_${msg.chat.id}_${senderId}_${msg.topicId() ?: 0}"
 
+        val text = s.checkinPrompt(senderMention, model?.name ?: "")
+        val markup = InlineKeyboard(listOf(listOf(InlineButton(text = s.btnRegister, url = url))))
+        if (ctx.replyEphemeral(msg, text, markup)) return
+
         val reply = ctx.tg.sendMessage(
             chatId = msg.chat.id,
-            text = s.checkinPrompt(senderMention, model?.name ?: ""),
-            markup = InlineKeyboard(listOf(listOf(InlineButton(text = s.btnRegister, url = url)))),
+            text = text,
+            markup = markup,
             disableNotification = true,
             threadId = msg.topicId(),
         )
@@ -73,8 +78,11 @@ class CheckinHandler(private val ctx: BotContext) {
     }
 
     private suspend fun deleteCheckinMessages(p: PendingCheckin) {
-        runCatching { ctx.tg.deleteMessage(p.chatId, p.cmdMsgId) }
-            .onFailure { logger.debug { "<b3e1a920> Cannot delete /checkin cmd msg=${p.cmdMsgId} chat=${p.chatId} (no permission)" } }
+        // У эфемерной команды id 0 — удалять нечего
+        if (p.cmdMsgId != 0) {
+            runCatching { ctx.tg.deleteMessage(p.chatId, p.cmdMsgId) }
+                .onFailure { logger.debug { "<b3e1a920> Cannot delete /checkin cmd msg=${p.cmdMsgId} chat=${p.chatId} (no permission)" } }
+        }
         runCatching { ctx.tg.deleteMessage(p.chatId, p.botMsgId) }
             .onFailure { logger.warn(throwable = it) { "<d4f2c031> Failed to delete checkin reply msg=${p.botMsgId} chat=${p.chatId}" } }
     }

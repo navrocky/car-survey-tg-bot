@@ -1,4 +1,5 @@
 import bot.BotContext
+import bot.registerGroupCommands
 import config.Config
 import db.createDatabase
 import dev.shivathapaa.logger.api.LogLevel
@@ -36,6 +37,8 @@ fun main() = runBlocking {
         val tg = TelegramClient(config.botToken)
         val me = tg.getMe()
         logger.info { "<c5f8a034> Bot: @${me.username} (${me.firstName})" }
+
+        registerGroupCommands(tg)
 
         val ctx = BotContext(db, tg, config, botId = me.id, scope = this)
         val router = UpdateRouter(ctx)

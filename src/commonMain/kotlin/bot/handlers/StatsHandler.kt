@@ -7,6 +7,7 @@ import dev.shivathapaa.logger.api.LoggerFactory
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import repo.Chat
+import telegram.Ephemeral
 import telegram.InlineButton
 import telegram.InlineKeyboard
 import telegram.TgCallbackQuery
@@ -22,6 +23,8 @@ class StatsHandler(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("StatsHandler")
 
     // Статистика по модели или по одной группе
+    private data class View(val text: String, val markup: InlineKeyboard?)
+
     private data class Summary(val total: Long, val cities: String, val mods: String, val moreCities: Boolean)
 
     suspend fun handleStats(msg: TgMessage) {
@@ -31,11 +34,12 @@ class StatsHandler(private val ctx: BotContext) {
         if (isGroup) handleGroupStats(msg) else handlePrivateStats(msg)
     }
 
-    // В группу статистику постят только админы, остальные получают её в личку
+    // Для всех в группе статистику постят только админы, остальные видят её одни (или получают в личку)
     private suspend fun handleGroupStats(msg: TgMessage) {
         val chat = ctx.chatRepo.findById(msg.chat.id)
         if (chat == null) {
             val s = ctx.stringsFor(null)
+            if (ctx.replyEphemeral(msg, s.chatNotConfiguredStats)) return
             ctx.tg.sendMessage(msg.chat.id, s.chatNotConfiguredStats, threadId = msg.topicId())
             return
         }
@@ -46,8 +50,15 @@ class StatsHandler(private val ctx: BotContext) {
             return
         }
 
-        runCatching { ctx.tg.deleteMessage(chat.id, msg.messageId) }
-            .onFailure { logger.debug { "<6c1e9b48> Cannot delete /stats cmd msg=${msg.messageId} chat=${chat.id} (no permission)" } }
+        if (msg.ephemeralMessageId != null) {
+            val view = statsView(chat.carModelId, ctx.stringsFor(user.languageCode), localChat = chat)
+            if (ctx.replyEphemeral(msg, view.text, view.markup)) return
+        }
+
+        if (msg.messageId != 0) {
+            runCatching { ctx.tg.deleteMessage(chat.id, msg.messageId) }
+                .onFailure { logger.debug { "<6c1e9b48> Cannot delete /stats cmd msg=${msg.messageId} chat=${chat.id} (no permission)" } }
+        }
         val sentToPrivate = runCatching {
             showStats(user.id, chat.carModelId, ctx.stringsFor(user.languageCode), localChat = chat)
         }.isSuccess
@@ -139,8 +150,13 @@ class StatsHandler(private val ctx: BotContext) {
             append(s.allCitiesHeader(model?.name ?: "?"))
             cities.forEachIndexed { i, it -> append("${i + 1}. ${it.city.escapeHtml()} — ${it.count}\n") }
         }
+        // Нажали в группе — показываем там же, но только нажавшему; иначе (и при неудаче) — в личку
+        val groupId = cb.message?.chat?.takeIf { it.type == "group" || it.type == "supergroup" }?.id
+        val shownInGroup = groupId != null && runCatching {
+            ctx.tg.sendMessage(chatId = groupId, text = text, ephemeral = Ephemeral(callbackQueryId = cb.id))
+        }.isSuccess
         ctx.tg.answerCallbackQuery(cb.id)
-        ctx.tg.sendMessage(chatId = cb.from.id, text = text)
+        if (!shownInGroup) ctx.tg.sendMessage(chatId = cb.from.id, text = text)
     }
 
     private suspend fun groupsOf(userId: Long, carModelId: Long): List<Pair<Long, String>> =
@@ -165,7 +181,6 @@ class StatsHandler(private val ctx: BotContext) {
         return Summary(total, "$citiesText$moreCities", modsText, cities.size > TOP_SIZE)
     }
 
-    // localChat задан — показываем статистику группы и общую; если они не отличаются, только группы
     private suspend fun showStats(
         targetId: Long,
         carModelId: Long,
@@ -175,10 +190,26 @@ class StatsHandler(private val ctx: BotContext) {
         editMessageId: Int? = null,
         threadId: Int? = null,
     ) {
+        val view = statsView(carModelId, s, localChat, groups)
+        logger.info { "<1a7d4b90> Showing stats model=$carModelId to chat=$targetId" }
+
+        if (editMessageId != null) {
+            ctx.tg.editMessageText(chatId = targetId, messageId = editMessageId, text = view.text, markup = view.markup)
+        } else {
+            ctx.tg.sendMessage(chatId = targetId, text = view.text, markup = view.markup, threadId = threadId)
+        }
+    }
+
+    // localChat задан — показываем статистику группы и общую; если они не отличаются, только группы
+    private suspend fun statsView(
+        carModelId: Long,
+        s: Strings,
+        localChat: Chat? = null,
+        groups: List<Pair<Long, String>> = emptyList(),
+    ): View {
         val modelName = ctx.carModelRepo.findById(carModelId)?.name ?: "?"
         val global = summary(carModelId, null, s)
         val local = localChat?.let { summary(carModelId, it.id, s) }
-        logger.info { "<1a7d4b90> Showing stats model=$modelName total=${global.total} local=${local?.total} to chat=$targetId" }
 
         // Участники группы — часть всех владельцев модели, поэтому равенство итогов означает совпадение
         val onlyLocal = local != null && local.total == global.total
@@ -200,11 +231,6 @@ class StatsHandler(private val ctx: BotContext) {
             groups = groups,
             s = s,
         )
-
-        if (editMessageId != null) {
-            ctx.tg.editMessageText(chatId = targetId, messageId = editMessageId, text = text, markup = markup)
-        } else {
-            ctx.tg.sendMessage(chatId = targetId, text = text, markup = markup, threadId = threadId)
-        }
+        return View(text, markup)
     }
 }

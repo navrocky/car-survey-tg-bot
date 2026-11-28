@@ -70,6 +70,9 @@ interface Strings {
     fun setupModelAdded(name: String): String
     val botAddedWelcome: String
     val setupAdminsOnly: String
+    val cmdSetup: String
+    val cmdCheckin: String
+    val cmdStats: String
 
     // ── ProfileHandler ───────────────────────────────────────────────────────
 
@@ -226,6 +229,9 @@ object RuStrings : Strings {
     override fun setupModelAdded(name: String) = "✅ Модель <b>${name.escapeHtml()}</b> добавлена и чат привязан."
     override val botAddedWelcome = "Привет! Я бот для переклички владельцев авто 🚗\nАдминистратор, выполни /setup для привязки этого чата к модели.\nПосле настройки участники смогут регистрироваться командой /checkin."
     override val setupAdminsOnly = "⛔ Настраивать чат могут только администраторы группы."
+    override val cmdSetup = "Настроить чат (для администраторов)"
+    override val cmdCheckin = "Зарегистрировать свой автомобиль"
+    override val cmdStats = "Статистика владельцев"
 
     override val noCarsRegistered = "У тебя нет зарегистрированных автомобилей.\nЗайди в чат авто-клуба и используй /checkin."
     override val myCarsHeader = "🚗 Твои автомобили:\n"
@@ -384,6 +390,9 @@ object EnStrings : Strings {
     override fun setupModelAdded(name: String) = "✅ Model <b>${name.escapeHtml()}</b> added and chat linked."
     override val botAddedWelcome = "Hi! I'm a car owner roll call bot 🚗\nAdmin, run /setup to link this chat to a car model.\nAfter setup, members can register with /checkin."
     override val setupAdminsOnly = "⛔ Only group administrators can configure this chat."
+    override val cmdSetup = "Configure chat (for administrators)"
+    override val cmdCheckin = "Register your car"
+    override val cmdStats = "Owner statistics"
 
     override val noCarsRegistered = "You have no registered cars.\nJoin your car club chat and use /checkin."
     override val myCarsHeader = "🚗 Your cars:\n"

@@ -92,6 +92,8 @@ Multiple superadmins: `SUPERADMIN_IDS=123456789,987654321`
   me - My profile
 ```
 
+On startup the bot registers the group commands (`/setup`, `/checkin`, `/stats`) itself with `setMyCommands` as [ephemeral](https://core.telegram.org/bots/api#ephemeral-messages-and-commands): the command and the bot's reply are visible only to the sender, so nothing has to be deleted and no administrator rights are needed. If a command arrives as a regular message (or an ephemeral reply fails), the bot answers publicly and cleans up as before. An administrator's `/stats` result and roll calls stay visible to everyone.
+
 ### 2. Add the bot to a group
 
 The bot does not need to be an administrator: it checks who the group admins are with `getChatAdministrators`. These permissions are optional:
