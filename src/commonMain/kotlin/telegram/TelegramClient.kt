@@ -60,12 +60,12 @@ class TelegramClient(token: String) {
         parseMode: String? = "HTML",
         disableNotification: Boolean = false,
         threadId: Int? = null,
-    ): TgMessage {
-        return post<TgMessage>("sendMessage") {
+    ): TgMessage = withPlainTextFallback(parseMode) { mode ->
+        post<TgMessage>("sendMessage") {
             put("chat_id", chatId)
             if (threadId != null) put("message_thread_id", threadId)
             put("text", text)
-            if (parseMode != null) put("parse_mode", parseMode)
+            if (mode != null) put("parse_mode", mode)
             if (markup != null) put("reply_markup", json.encodeToString(InlineKeyboard.serializer(), markup))
             if (disableNotification) put("disable_notification", true)
         }
@@ -77,12 +77,12 @@ class TelegramClient(token: String) {
         text: String,
         markup: InlineKeyboard? = null,
         parseMode: String? = "HTML",
-    ): TgMessage {
-        return post<TgMessage>("editMessageText") {
+    ): TgMessage = withPlainTextFallback(parseMode) { mode ->
+        post<TgMessage>("editMessageText") {
             put("chat_id", chatId)
             put("message_id", messageId)
             put("text", text)
-            if (parseMode != null) put("parse_mode", parseMode)
+            if (mode != null) put("parse_mode", mode)
             if (markup != null) put("reply_markup", json.encodeToString(InlineKeyboard.serializer(), markup))
         }
     }
@@ -137,6 +137,16 @@ class TelegramClient(token: String) {
         }
     }
 
+    // Страховка: если Telegram не смог разобрать разметку, отправляем тот же текст без неё
+    private suspend fun <T> withPlainTextFallback(parseMode: String?, request: suspend (String?) -> T): T =
+        try {
+            request(parseMode)
+        } catch (e: TelegramApiException) {
+            if (parseMode == null || e.message?.contains("can't parse entities") != true) throw e
+            logger.warn { "<8b4f1d63> Cannot parse $parseMode markup, resending as plain text: ${e.message}" }
+            request(null)
+        }
+
     private fun Any.short() = if (this is String && length > 100) "${take(100)}…" else toString()
 
     private suspend inline fun <reified T> get(method: String): T {
@@ -189,7 +199,9 @@ class TelegramClient(token: String) {
             throw e
         }
         if (!response.status.isSuccess()) {
-            val msg = "<c0f9b162> Telegram $method HTTP ${response.status.value}"
+            // Причина ошибки лежит в теле ответа
+            val description = runCatching { response.body<TgResponse<JsonElement>>().description }.getOrNull()
+            val msg = "<c0f9b162> Telegram $method HTTP ${response.status.value}: $description"
             logger.error { msg }
             throw TelegramApiException(msg)
         }

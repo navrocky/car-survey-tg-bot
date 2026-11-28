@@ -7,6 +7,7 @@ import dev.shivathapaa.logger.api.LoggerFactory
 import telegram.TgCallbackQuery
 import telegram.TgMessage
 import telegram.topicId
+import util.escapeHtml
 
 class StatsHandler(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("StatsHandler")
@@ -57,7 +58,7 @@ class StatsHandler(private val ctx: BotContext) {
         val model = ctx.carModelRepo.findById(carModelId)
         val text = buildString {
             append(s.allCitiesHeader(model?.name ?: "?"))
-            cities.forEachIndexed { i, it -> append("${i + 1}. ${it.city} — ${it.count}\n") }
+            cities.forEachIndexed { i, it -> append("${i + 1}. ${it.city.escapeHtml()} — ${it.count}\n") }
         }
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.sendMessage(chatId = cb.from.id, text = text)
@@ -70,11 +71,11 @@ class StatsHandler(private val ctx: BotContext) {
         val cities = ctx.statsRepo.byCities(carModelId)
         val mods = ctx.statsRepo.byModifications(carModelId)
 
-        val citiesText = cities.take(5).joinToString("\n") { "🏙 ${it.city} — ${it.count}" }
+        val citiesText = cities.take(5).joinToString("\n") { "🏙 ${it.city.escapeHtml()} — ${it.count}" }
             .ifEmpty { s.noData }
         val modsText = mods.take(5).joinToString("\n") { m ->
             val pct = if (total > 0) (m.count * 100 / total) else 0
-            "${m.modification} — ${m.count} ($pct%)"
+            "${m.modification.escapeHtml()} — ${m.count} ($pct%)"
         }.ifEmpty { s.noData }
         val moreCities = if (cities.size > 5) s.moreCity(cities.size - 5) else ""
 

@@ -6,6 +6,7 @@ import bot.Keyboards
 import dev.shivathapaa.logger.api.LoggerFactory
 import telegram.TgCallbackQuery
 import telegram.TgMessage
+import util.escapeHtml
 
 class ProfileHandler(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("ProfileHandler")
@@ -34,7 +35,7 @@ class ProfileHandler(private val ctx: BotContext) {
             val model = ctx.carModelRepo.findById(owner.carModelId)
             val mod = owner.modificationId?.let { ctx.modRepo.findById(it) }
             val city = owner.cityId?.let { ctx.cityRepo.findById(it) }
-            sb.append("\n${i + 1}. <b>${model?.name ?: "?"}</b> — ${mod?.name ?: "?"}, ${city?.name ?: "?"}")
+            sb.append("\n${i + 1}. <b>${html(model?.name)}</b> — ${html(mod?.name)}, ${html(city?.name)}")
         }
         for (owner in owners) {
             val model = ctx.carModelRepo.findById(owner.carModelId)
@@ -42,11 +43,16 @@ class ProfileHandler(private val ctx: BotContext) {
             val city = owner.cityId?.let { ctx.cityRepo.findById(it) }
             ctx.tg.sendMessage(
                 chatId = userId,
-                text = "<b>${model?.name ?: "?"}</b>\n${mod?.name ?: "?"} · ${city?.name ?: "?"}",
+                text = carCard(model?.name, mod?.name, city?.name),
                 markup = Keyboards.ownerActions(owner.id, s),
             )
         }
     }
+
+    private fun html(name: String?) = (name ?: "?").escapeHtml()
+
+    private fun carCard(model: String?, mod: String?, city: String?) =
+        "<b>${html(model)}</b>\n${html(mod)} · ${html(city)}"
 
     suspend fun onEditMod(cb: TgCallbackQuery, ownerId: Long) {
         val userId = cb.from.id
@@ -91,7 +97,7 @@ class ProfileHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "<b>${model?.name ?: "?"}</b>\n${mod?.name ?: "?"} · ${city?.name ?: "?"}",
+            text = carCard(model?.name, mod?.name, city?.name),
             markup = Keyboards.ownerActions(ownerId, s),
         )
     }
@@ -108,7 +114,7 @@ class ProfileHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "<b>${model?.name ?: "?"}</b>\n${mod?.name ?: "?"} · ${city?.name ?: "?"}",
+            text = carCard(model?.name, mod?.name, city?.name),
             markup = Keyboards.ownerActions(ownerId, s),
         )
     }
@@ -235,7 +241,7 @@ class ProfileHandler(private val ctx: BotContext) {
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = "<b>${model?.name ?: "?"}</b>\n${mod?.name ?: "?"} · ${city?.name ?: "?"}",
+            text = carCard(model?.name, mod?.name, city?.name),
             markup = Keyboards.ownerActions(ownerId, s),
         )
     }
