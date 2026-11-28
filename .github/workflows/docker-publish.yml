@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - master
+    # Релиз — тег x.y.z (см. docs/releasing.md)
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
 
 jobs:
   build-and-push:
@@ -27,8 +30,11 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ secrets.DOCKERHUB_USERNAME }}/car-survey-tg-bot
+          # latest — только с master (при пуше тега его не трогаем);
+          # x.y.z (semver) — только при пуше тега релиза
           tags: |
-            type=raw,value=latest
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
             type=sha,prefix=,format=short
 
       - name: Build and push
