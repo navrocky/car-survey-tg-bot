@@ -26,7 +26,7 @@ class UpdateRouter(private val ctx: BotContext) {
             msg?.migrateToChatId != null   -> migrateChat(oldId = msg.chat.id, newId = msg.migrateToChatId)
             msg?.migrateFromChatId != null -> migrateChat(oldId = msg.migrateFromChatId, newId = msg.chat.id)
             cb  != null                    -> handleCallback(cb)
-            msg != null && msg.isGroup()   -> handleGroupMessage(msg)
+            msg != null && msg.isGroup()   -> handleGroupMessage(msg, update.updateId)
             msg != null && msg.isPrivate() -> handlePrivateMessage(msg)
         }
     }
@@ -38,7 +38,7 @@ class UpdateRouter(private val ctx: BotContext) {
         }
     }
 
-    private suspend fun handleGroupMessage(msg: TgMessage) {
+    private suspend fun handleGroupMessage(msg: TgMessage, updateId: Long) {
         msg.newChatMembers?.let { members ->
             if (members.any { it.id == ctx.botId }) {
                 logger.info { "<1b8f4c96> Bot added to group chat=${msg.chat.id}" }
@@ -51,7 +51,7 @@ class UpdateRouter(private val ctx: BotContext) {
         // text — как набрана сама команда (с @именем бота или без), помогает понять, откуда её отправили
         logger.info {
             "<7e2d5a31> Group command=/$cmd ephemeral=${msg.ephemeralMessageId != null} " +
-                "chat=${msg.chat.id} thread=${msg.topicId()} user=${msg.from?.id} name=${msg.from?.mention} " +
+                "updateId=$updateId date=${msg.date} chat=${msg.chat.id} thread=${msg.topicId()} user=${msg.from?.id} name=${msg.from?.mention} " +
                 "lang=${msg.from?.languageCode} messageId=${msg.messageId} ephemeralId=${msg.ephemeralMessageId} " +
                 "anonymousAdmin=${msg.isFromAnonymousAdmin()} text='${msg.text?.substringBefore(' ')}'"
         }

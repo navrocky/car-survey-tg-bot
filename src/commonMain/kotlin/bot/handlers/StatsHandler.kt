@@ -45,6 +45,13 @@ class StatsHandler(private val ctx: BotContext) {
             return
         }
         val user = msg.from ?: return
+        // Скрытая команда остаётся скрытой и для администраторов.
+        if (msg.ephemeralMessageId != null) {
+            val s = ctx.stringsFor(user.languageCode ?: chat.lang)
+            val view = statsView(chat.carModelId, s, localChat = chat)
+            ctx.replyEphemeral(msg, view.text, view.markup)
+            return
+        }
         if (msg.isFromAnonymousAdmin() || ctx.isChatAdmin(chat.id, user.id)) {
             val s = ctx.stringsFor(chat.lang)
             showStats(chat.id, chat.carModelId, s, localChat = chat, threadId = msg.topicId())
@@ -53,11 +60,6 @@ class StatsHandler(private val ctx: BotContext) {
 
         // Telegram не всегда сообщает язык пользователя — тогда отвечаем на языке группы
         val userStrings = ctx.stringsFor(user.languageCode ?: chat.lang)
-        if (msg.ephemeralMessageId != null) {
-            val view = statsView(chat.carModelId, userStrings, localChat = chat)
-            if (ctx.replyEphemeral(msg, view.text, view.markup)) return
-        }
-
         if (msg.messageId != 0) {
             runCatching { ctx.tg.deleteMessage(chat.id, msg.messageId) }
                 .onFailure { logger.debug { "<6c1e9b48> Cannot delete /stats cmd msg=${msg.messageId} chat=${chat.id} (no permission)" } }

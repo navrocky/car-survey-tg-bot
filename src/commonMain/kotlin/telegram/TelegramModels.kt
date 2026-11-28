@@ -20,6 +20,7 @@ data class TgUpdate(
 @Serializable
 data class TgMessage(
     @SerialName("message_id") val messageId: Int,
+    val date: Long? = null,
     val from: TgUser? = null,
     val chat: TgChat,
     val text: String? = null,

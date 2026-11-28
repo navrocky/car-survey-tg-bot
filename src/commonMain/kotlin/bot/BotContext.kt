@@ -94,11 +94,13 @@ class BotContext(
         isSuperAdmin(userId) || adminChatsOf(userId).isNotEmpty()
 
     // Ответ автору эфемерной команды, видимый только ему.
-    // false — команда обычная (или от анонимного админа) либо отправить не вышло: отвечаем по-обычному
+    // true — эфемерная команда обработана, в том числе при ошибке отправки.
+    // Скрытый запрос нельзя превращать в публичный ответ при сбое или истечении срока ответа.
+    // false — обычная команда, для которой допустим обычный ответ.
     suspend fun replyEphemeral(msg: TgMessage, text: String, markup: InlineKeyboard? = null): Boolean {
         val commandId = msg.ephemeralMessageId ?: return false
-        val user = msg.from?.takeUnless { it.isBot } ?: return false
-        return runCatching {
+        val user = msg.from?.takeUnless { it.isBot } ?: return true
+        runCatching {
             tg.sendMessage(
                 chatId = msg.chat.id,
                 text = text,
@@ -108,7 +110,7 @@ class BotContext(
             )
         }
             .onFailure { logger.warn { "<9a3e6c14> Cannot send ephemeral reply chat=${msg.chat.id} user=${user.id}: ${it.message}" } }
-            .isSuccess
+        return true
     }
 
     fun stringsFor(languageCode: String?): Strings =
