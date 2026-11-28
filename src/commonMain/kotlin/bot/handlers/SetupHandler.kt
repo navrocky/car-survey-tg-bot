@@ -10,6 +10,8 @@ import telegram.InlineButton
 import telegram.InlineKeyboard
 import telegram.TgCallbackQuery
 import telegram.TgMessage
+import telegram.isFromAnonymousAdmin
+import telegram.topicId
 import kotlin.time.Duration.Companion.milliseconds
 
 
@@ -20,19 +22,35 @@ class SetupHandler(private val ctx: BotContext) {
 
     private val pendingSetupMsg = mutableMapOf<Long, PendingSetup>()
 
-    // /setup в группе → отправляем кнопку со ссылкой в личку
+    // /setup в группе → отправляем кнопку со ссылкой в личку (в ту же тему, где написана команда)
     suspend fun handleSetup(msg: TgMessage) {
         val chatId = msg.chat.id
         val userId = msg.from?.id ?: return
+        val threadId = msg.topicId()
         // Язык группы определён при setup; для самого сообщения в группе используем хранённый или fallback
         val chat = ctx.chatRepo.findById(chatId)
         val s = ctx.stringsFor(chat?.lang ?: msg.from.languageCode)
-        logger.info { "<7f0d5b63> Setup initiated chat=$chatId user=$userId" }
-        val url = "https://t.me/${ctx.config.botUsername}?start=setup_$chatId"
+
+        // Анонимного админа проверить нельзя (from = GroupAnonymousBot), но писать от имени группы
+        // может только админ. Реальная проверка всё равно повторяется в личке по тому, кто нажал кнопку.
+        if (!msg.isFromAnonymousAdmin() && !ctx.isChatAdmin(chatId, userId)) {
+            logger.info { "<e7c41a09> Setup rejected: not admin chat=$chatId user=$userId" }
+            val sent = ctx.tg.sendMessage(chatId = chatId, text = s.setupAdminsOnly, threadId = threadId)
+            ctx.scope.launch {
+                delay((ctx.config.msgDeleteDelaySec * 1000).milliseconds)
+                deleteSetupMessages(PendingSetup(chatId, msg.messageId, sent.messageId))
+            }
+            return
+        }
+
+        logger.info { "<7f0d5b63> Setup initiated chat=$chatId thread=$threadId user=$userId" }
+        val payload = "setup_$chatId" + (threadId?.let { "_$it" } ?: "")
+        val url = "https://t.me/${ctx.config.botUsername}?start=$payload"
         val sent = ctx.tg.sendMessage(
             chatId = chatId,
             text = s.setupOpenPrivatePrompt,
             markup = InlineKeyboard(listOf(listOf(InlineButton(text = s.setupOpenPrivateBtn, url = url)))),
+            threadId = threadId,
         )
         pendingSetupMsg[userId] = PendingSetup(chatId, msg.messageId, sent.messageId)
         ctx.scope.launch {
@@ -41,12 +59,18 @@ class SetupHandler(private val ctx: BotContext) {
         }
     }
 
-    // /start setup_<chatId> в личке — язык берём у администратора
-    suspend fun handleSetupStart(msg: TgMessage, targetChatId: Long) {
+    // /start setup_<chatId>[_<threadId>] в личке — язык берём у администратора
+    suspend fun handleSetupStart(msg: TgMessage, targetChatId: Long, threadId: Int?) {
         val userId = msg.from?.id ?: return
         val adminLang = msg.from.languageCode
         val s = ctx.stringsFor(adminLang)
         pendingSetupMsg.remove(userId)?.let { deleteSetupMessages(it) }
+        // Ссылку setup_<chatId> может собрать кто угодно — проверяем права того, кто её открыл
+        if (!ctx.isChatAdmin(targetChatId, userId)) {
+            logger.info { "<9b3f6d28> Setup deep-link rejected: not admin chat=$targetChatId user=$userId" }
+            ctx.tg.sendMessage(chatId = userId, text = s.setupAdminsOnly)
+            return
+        }
         val chat = ctx.chatRepo.findById(targetChatId)
         val models = ctx.carModelRepo.findAll()
 
@@ -60,7 +84,7 @@ class SetupHandler(private val ctx: BotContext) {
         ctx.tg.sendMessage(
             chatId = userId,
             text = text,
-            markup = Keyboards.modelList(models, targetChatId, s),
+            markup = Keyboards.modelList(models, targetChatId, threadId, s),
         )
     }
 
@@ -71,31 +95,41 @@ class SetupHandler(private val ctx: BotContext) {
             .onFailure { logger.warn(throwable = it) { "<5c2d8f41> Failed to delete setup prompt msg=${p.botMsgId} chat=${p.chatId}" } }
     }
 
+    // Права могли отобрать между открытием ссылки и нажатием кнопки — проверяем ещё раз
+    private suspend fun rejectIfNotAdmin(cb: TgCallbackQuery, targetChatId: Long): Boolean {
+        if (ctx.isChatAdmin(targetChatId, cb.from.id)) return false
+        logger.info { "<4a8e1c75> Setup callback rejected: not admin chat=$targetChatId user=${cb.from.id}" }
+        ctx.tg.answerCallbackQuery(cb.id, ctx.stringsFor(cb.from.languageCode).setupAdminsOnly, showAlert = true)
+        return true
+    }
+
     // Callback: выбрана существующая модель — сохраняем с языком администратора
-    suspend fun onModelSelected(cb: TgCallbackQuery, modelId: Long, targetChatId: Long) {
+    suspend fun onModelSelected(cb: TgCallbackQuery, modelId: Long, targetChatId: Long, threadId: Int?) {
         val userId = cb.from.id
+        if (rejectIfNotAdmin(cb, targetChatId)) return
         val adminLang = cb.from.languageCode ?: "en"
         val s = ctx.stringsFor(adminLang)
         val model = ctx.carModelRepo.findById(modelId) ?: return
         val existingChat = ctx.chatRepo.findById(targetChatId)
         val title = existingChat?.title?.takeIf { it.isNotBlank() }
             ?: runCatching { ctx.tg.getChat(targetChatId).title }.getOrNull()
-        logger.info { "<2b8e4c91> Chat=$targetChatId linked to model=${model.name} by user=$userId lang=$adminLang title=$title" }
-        ctx.chatRepo.upsert(targetChatId, title, modelId, lang = adminLang)
+        logger.info { "<2b8e4c91> Chat=$targetChatId thread=$threadId linked to model=${model.name} by user=$userId lang=$adminLang title=$title" }
+        ctx.chatRepo.upsert(targetChatId, title, modelId, lang = adminLang, threadId = threadId)
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
             text = s.setupLinkedPrivate(model.name),
         )
-        ctx.tg.sendMessage(chatId = targetChatId, text = ctx.stringsFor(adminLang).setupLinkedGroup(model.name))
+        ctx.tg.sendMessage(chatId = targetChatId, text = s.setupLinkedGroup(model.name), threadId = threadId)
     }
 
     // Callback: добавить новую модель
-    suspend fun onNewModel(cb: TgCallbackQuery, targetChatId: Long) {
+    suspend fun onNewModel(cb: TgCallbackQuery, targetChatId: Long, threadId: Int?) {
         val userId = cb.from.id
+        if (rejectIfNotAdmin(cb, targetChatId)) return
         val s = ctx.stringsFor(cb.from.languageCode)
-        ctx.state.set(userId, BotStep.AwaitNewCarModel(targetChatId))
+        ctx.state.set(userId, BotStep.AwaitNewCarModel(targetChatId, threadId))
         ctx.tg.answerCallbackQuery(cb.id)
         ctx.tg.editMessageText(
             chatId = userId,
@@ -105,7 +139,7 @@ class SetupHandler(private val ctx: BotContext) {
     }
 
     // Текстовый ввод названия новой модели
-    suspend fun handleNewCarModelText(msg: TgMessage, targetChatId: Long) {
+    suspend fun handleNewCarModelText(msg: TgMessage, targetChatId: Long, threadId: Int?) {
         val userId = msg.from?.id ?: return
         val adminLang = msg.from.languageCode ?: "en"
         val s = ctx.stringsFor(adminLang)
@@ -114,20 +148,20 @@ class SetupHandler(private val ctx: BotContext) {
 
         val existing = ctx.carModelRepo.findByName(name)
         val modelId = existing?.id ?: ctx.carModelRepo.insert(name)
-        logger.info { "<a3d1f706> New car model '$name' (id=$modelId) linked to chat=$targetChatId by user=$userId lang=$adminLang" }
+        logger.info { "<a3d1f706> New car model '$name' (id=$modelId) linked to chat=$targetChatId thread=$threadId by user=$userId lang=$adminLang" }
         val chat = ctx.chatRepo.findById(targetChatId)
         val title = chat?.title?.takeIf { it.isNotBlank() }
             ?: runCatching { ctx.tg.getChat(targetChatId).title }.getOrNull()
-        ctx.chatRepo.upsert(targetChatId, title, modelId, lang = adminLang)
+        ctx.chatRepo.upsert(targetChatId, title, modelId, lang = adminLang, threadId = threadId)
 
         ctx.tg.sendMessage(chatId = userId, text = s.setupModelAdded(name))
-        ctx.tg.sendMessage(chatId = targetChatId, text = ctx.stringsFor(adminLang).setupLinkedGroup(name))
+        ctx.tg.sendMessage(chatId = targetChatId, text = s.setupLinkedGroup(name), threadId = threadId)
     }
 
     // Бот добавлен в группу
     suspend fun handleBotAdded(msg: TgMessage) {
         // Для нового чата язык ещё не задан, используем язык добавившего участника или English
         val s = ctx.stringsFor(msg.from?.languageCode)
-        ctx.tg.sendMessage(chatId = msg.chat.id, text = s.botAddedWelcome)
+        ctx.tg.sendMessage(chatId = msg.chat.id, text = s.botAddedWelcome, threadId = msg.topicId())
     }
 }

@@ -24,6 +24,10 @@ data class TgMessage(
     val chat: TgChat,
     val text: String? = null,
     @SerialName("new_chat_members") val newChatMembers: List<TgUser>? = null,
+    @SerialName("message_thread_id") val messageThreadId: Int? = null,
+    @SerialName("is_topic_message") val isTopicMessage: Boolean = false,
+    // Заполнено, если сообщение отправлено от имени чата (анонимный админ группы)
+    @SerialName("sender_chat") val senderChat: TgChat? = null,
 )
 
 @Serializable
@@ -77,6 +81,13 @@ data class TgChatMember(
 
 fun TgMessage.isPrivate() = chat.type == "private"
 fun TgMessage.isGroup() = chat.type == "group" || chat.type == "supergroup"
+
+// Id темы (топика) форум-группы, в которой написано сообщение; null — General или обычная группа.
+// В обычных группах message_thread_id бывает и у ответов (ветка реплаев), поэтому смотрим на is_topic_message.
+fun TgMessage.topicId(): Int? = if (isTopicMessage) messageThreadId else null
+
+// Анонимный администратор пишет от имени самой группы
+fun TgMessage.isFromAnonymousAdmin() = senderChat?.id == chat.id
 fun TgMessage.commandName(): String? =
     text?.takeIf { it.startsWith("/") }
         ?.removePrefix("/")

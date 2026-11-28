@@ -57,6 +57,8 @@ class UpdateRouter(private val ctx: BotContext) {
         logger.debug { "<80b3f6c9> Callback action=$action user=${cb.from.id} data=$data" }
 
         fun long(i: Int) = parts.getOrNull(i)?.toLongOrNull() ?: 0L
+        // id темы форума; 0 или отсутствует (старые кнопки) = General
+        fun thread(i: Int) = parts.getOrNull(i)?.toIntOrNull()?.takeIf { it != 0 }
 
         when (action) {
             // Survey / регистрация
@@ -110,8 +112,8 @@ class UpdateRouter(private val ctx: BotContext) {
             "me"               -> ctx.profile.handleMeForUser(cb.from.id, cb.id, cb.from.languageCode)
 
             // Setup
-            "model_select"   -> ctx.setup.onModelSelected(cb, long(1), long(2))
-            "model_new"      -> ctx.setup.onNewModel(cb, long(1))
+            "model_select"   -> ctx.setup.onModelSelected(cb, long(1), long(2), thread(3))
+            "model_new"      -> ctx.setup.onNewModel(cb, long(1), thread(2))
 
             // Admin — верхний уровень
             "admin_top"      -> ctx.admin.onAdminTop(cb)

@@ -15,7 +15,7 @@ sealed class BotStep {
     data class EditCityText(val ownerId: Long, val carModelId: Long) : BotStep()
 
     // --- Администрирование (в личке) ---
-    data class AwaitNewCarModel(val targetChatId: Long) : BotStep()
+    data class AwaitNewCarModel(val targetChatId: Long, val threadId: Int?) : BotStep()
     data class AwaitNewModName(val carModelId: Long, val targetChatId: Long) : BotStep()
     data object AwaitNewCarModelAdmin : BotStep()
     data class AwaitRenameCarModel(val modelId: Long) : BotStep()

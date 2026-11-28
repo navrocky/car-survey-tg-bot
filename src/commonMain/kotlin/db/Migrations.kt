@@ -71,6 +71,12 @@ private val postgresMigrations: List<MigrationFile> = listOf(
         ALTER TABLE chats ADD COLUMN lang TEXT NOT NULL DEFAULT 'en';
         """.trimIndent(),
     ),
+    MigrationFile(
+        "004_thread.sql",
+        """
+        ALTER TABLE chats ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0;
+        """.trimIndent(),
+    ),
 )
 
 private val sqliteMigrations: List<MigrationFile> = listOf(
@@ -171,6 +177,12 @@ private val sqliteMigrations: List<MigrationFile> = listOf(
         "003_lang.sql",
         """
         ALTER TABLE chats ADD COLUMN lang TEXT NOT NULL DEFAULT 'en';
+        """.trimIndent(),
+    ),
+    MigrationFile(
+        "004_thread.sql",
+        """
+        ALTER TABLE chats ADD COLUMN thread_id INTEGER NOT NULL DEFAULT 0;
         """.trimIndent(),
     ),
 )

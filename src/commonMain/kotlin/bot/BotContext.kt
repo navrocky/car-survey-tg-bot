@@ -32,6 +32,10 @@ class BotContext(
 
     fun isSuperAdmin(userId: Long) = config.superadminIds.contains(userId)
 
+    // Администратор (или создатель) группы, либо суперадмин бота
+    suspend fun isChatAdmin(chatId: Long, userId: Long): Boolean =
+        isSuperAdmin(userId) || runCatching { tg.getChatMember(chatId, userId).isAdmin }.getOrDefault(false)
+
     fun stringsFor(languageCode: String?): Strings =
         if (languageCode?.lowercase()?.startsWith("ru") == true) RuStrings else EnStrings
 

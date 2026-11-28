@@ -92,6 +92,10 @@ Grant the bot the following permissions:
 3. An administrator types `/setup` in the group → goes to private chat → selects/creates a model
 4. After setup, members can use `/checkin`
 
+Only group administrators (or `SUPERADMIN_IDS`) can run `/setup`; the rights are checked both in the group and again in the private chat.
+
+**Groups with topics (forum):** the bot replies to `/setup`, `/checkin` and `/stats` in the topic where the command was sent. Roll calls are posted to the topic where `/setup` was last run (run it in General to post roll calls there).
+
 ## Bot Commands
 
 ### In a group

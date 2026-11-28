@@ -61,11 +61,15 @@ error("<f4b7e209> Unknown DB_DRIVER '${config.dbDriver}'")
 | `51f8a3c6` | AdminHandler.kt | Admin panel |
 | `8e1b4d92` | AdminHandler.kt | Roll call started |
 | `0a6f3c57` | AdminHandler.kt | Roll call ended |
+| `d16b9f30` | AdminHandler.kt | Roll call thread fallback |
 | `4e9c1a30` | AdminHandler.kt | Modification deleted |
 | `d7b2e894` | AdminHandler.kt | New modification added |
 | `7f0d5b63` | SetupHandler.kt | Setup initiated |
 | `2b8e4c91` | SetupHandler.kt | Chat linked to model |
 | `a3d1f706` | SetupHandler.kt | New car model |
+| `e7c41a09` | SetupHandler.kt | Setup rejected (group, not admin) |
+| `9b3f6d28` | SetupHandler.kt | Setup deep-link rejected (not admin) |
+| `4a8e1c75` | SetupHandler.kt | Setup callback rejected (not admin) |
 | `e5c9b024` | ProfileHandler.kt | Profile requested |
 | `18f7a3d5` | ProfileHandler.kt | Profile (callback) |
 | `6b2e0c84` | ProfileHandler.kt | Edit mod initiated |

@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import telegram.InlineButton
 import telegram.InlineKeyboard
 import telegram.TgMessage
+import telegram.topicId
 
 
 class CheckinHandler(private val ctx: BotContext) {
@@ -21,7 +22,7 @@ class CheckinHandler(private val ctx: BotContext) {
         if (chat == null) {
             logger.debug { "<f86a2d15> Checkin: chat=${msg.chat.id} not configured" }
             val s = ctx.stringsFor(null)
-            ctx.tg.sendMessage(chatId = msg.chat.id, text = s.chatNotConfiguredGroup)
+            ctx.tg.sendMessage(chatId = msg.chat.id, text = s.chatNotConfiguredGroup, threadId = msg.topicId())
             return
         }
         val s = ctx.stringsFor(chat.lang)
@@ -37,6 +38,7 @@ class CheckinHandler(private val ctx: BotContext) {
             text = s.checkinPrompt(senderMention, model?.name ?: ""),
             markup = InlineKeyboard(listOf(listOf(InlineButton(text = s.btnRegister, url = url)))),
             disableNotification = true,
+            threadId = msg.topicId(),
         )
 
         val pending = PendingCheckin(msg.chat.id, msg.messageId, reply.messageId)

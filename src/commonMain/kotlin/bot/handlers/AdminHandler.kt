@@ -168,7 +168,14 @@ class AdminHandler(private val ctx: BotContext) {
         logger.info { "<8e1b4d92> Roll call started chat=$chatId model=${model?.name}" }
         val rollCallId = ctx.rollCallRepo.create(chatId)
 
-        val rollCallMsg = ctx.tg.sendMessage(chatId = chatId, text = sGroup.rollCallMessage(model?.name ?: ""))
+        // Перекличка — в тему, где выполнен /setup. Если тему удалили — в General.
+        val rollCallText = sGroup.rollCallMessage(model?.name ?: "")
+        val rollCallMsg = runCatching { ctx.tg.sendMessage(chatId = chatId, text = rollCallText, threadId = chat.threadId) }
+            .getOrElse { e ->
+                if (chat.threadId == null) throw e
+                logger.warn(throwable = e) { "<d16b9f30> Roll call: cannot post to thread=${chat.threadId} chat=$chatId, falling back to General" }
+                ctx.tg.sendMessage(chatId = chatId, text = rollCallText)
+            }
         ctx.rollCallRepo.setMessageId(rollCallId, rollCallMsg.messageId)
         runCatching { ctx.tg.pinChatMessage(chatId, rollCallMsg.messageId) }
 

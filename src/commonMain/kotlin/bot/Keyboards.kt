@@ -156,10 +156,12 @@ object Keyboards {
         return InlineKeyboard(rows)
     }
 
-    fun modelList(models: List<repo.CarModel>, targetChatId: Long, s: Strings): InlineKeyboard {
-        val rows = models.map { listOf(InlineButton(it.name, callbackData = "model_select:${it.id}:$targetChatId")) }
+    // threadId — тема группы, где выполнен /setup (0 = General)
+    fun modelList(models: List<repo.CarModel>, targetChatId: Long, threadId: Int?, s: Strings): InlineKeyboard {
+        val tid = threadId ?: 0
+        val rows = models.map { listOf(InlineButton(it.name, callbackData = "model_select:${it.id}:$targetChatId:$tid")) }
             .toMutableList()
-        rows += listOf(listOf(InlineButton(s.btnAddModel, callbackData = "model_new:$targetChatId")))
+        rows += listOf(listOf(InlineButton(s.btnAddModel, callbackData = "model_new:$targetChatId:$tid")))
         return InlineKeyboard(rows)
     }
 

@@ -6,6 +6,7 @@ import bot.Strings
 import dev.shivathapaa.logger.api.LoggerFactory
 import telegram.TgCallbackQuery
 import telegram.TgMessage
+import telegram.topicId
 
 class StatsHandler(private val ctx: BotContext) {
     private val logger = LoggerFactory.get("StatsHandler")
@@ -19,11 +20,11 @@ class StatsHandler(private val ctx: BotContext) {
             val chat = ctx.chatRepo.findById(chatId)
             if (chat == null) {
                 val s = ctx.stringsFor(null)
-                ctx.tg.sendMessage(chatId, s.chatNotConfiguredStats)
+                ctx.tg.sendMessage(chatId, s.chatNotConfiguredStats, threadId = msg.topicId())
                 return
             }
             val s = ctx.stringsFor(chat.lang)
-            showStats(chatId, chat.carModelId, s)
+            showStats(chatId, chat.carModelId, s, threadId = msg.topicId())
         } else {
             val userId = msg.from?.id ?: return
             val s = ctx.stringsFor(msg.from.languageCode)
@@ -62,7 +63,7 @@ class StatsHandler(private val ctx: BotContext) {
         ctx.tg.sendMessage(chatId = cb.from.id, text = text)
     }
 
-    private suspend fun showStats(chatId: Long, carModelId: Long, s: Strings, editMessageId: Int? = null) {
+    private suspend fun showStats(chatId: Long, carModelId: Long, s: Strings, editMessageId: Int? = null, threadId: Int? = null) {
         val model = ctx.carModelRepo.findById(carModelId)
         val total = ctx.ownerRepo.countByModel(carModelId)
         logger.info { "<1a7d4b90> Showing stats model=${model?.name} total=$total to chat=$chatId" }
@@ -91,6 +92,7 @@ class StatsHandler(private val ctx: BotContext) {
                 chatId = chatId,
                 text = text,
                 markup = if (cities.size > 5) Keyboards.statsFull(carModelId, s) else null,
+                threadId = threadId,
             )
         }
     }

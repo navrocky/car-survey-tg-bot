@@ -30,9 +30,12 @@ class SurveyHandler(private val ctx: BotContext) {
                 startCheckinFlow(msg, chatId)
             }
             payload.startsWith("setup_") -> {
-                val chatId = payload.removePrefix("setup_").toLongOrNull() ?: run { sendWelcome(msg); return }
-                logger.info { "<b6e0c318> Setup deep-link user=$userId chat=$chatId" }
-                ctx.setup.handleSetupStart(msg, chatId)
+                // setup_<chatId>[_<threadId>]; chatId отрицательный, '-' в payload допустим
+                val parts = payload.removePrefix("setup_").split("_")
+                val chatId = parts[0].toLongOrNull() ?: run { sendWelcome(msg); return }
+                val threadId = parts.getOrNull(1)?.toIntOrNull()
+                logger.info { "<b6e0c318> Setup deep-link user=$userId chat=$chatId thread=$threadId" }
+                ctx.setup.handleSetupStart(msg, chatId, threadId)
             }
             else -> {
                 logger.debug { "<9f5a1d72> Unknown start payload='$payload' user=$userId" }
@@ -225,7 +228,7 @@ class SurveyHandler(private val ctx: BotContext) {
             }
             is BotStep.AwaitNewCarModel -> {
                 ctx.state.clear(userId)
-                ctx.setup.handleNewCarModelText(msg, step.targetChatId)
+                ctx.setup.handleNewCarModelText(msg, step.targetChatId, step.threadId)
             }
             is BotStep.AwaitNewModName -> {
                 ctx.state.clear(userId)

@@ -59,9 +59,11 @@ class TelegramClient(token: String) {
         markup: InlineKeyboard? = null,
         parseMode: String? = "HTML",
         disableNotification: Boolean = false,
+        threadId: Int? = null,
     ): TgMessage {
         return post<TgMessage>("sendMessage") {
             put("chat_id", chatId)
+            if (threadId != null) put("message_thread_id", threadId)
             put("text", text)
             if (parseMode != null) put("parse_mode", parseMode)
             if (markup != null) put("reply_markup", json.encodeToString(InlineKeyboard.serializer(), markup))

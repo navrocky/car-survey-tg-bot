@@ -6,7 +6,8 @@ data class Modification(val id: Long, val carModelId: Long, val name: String)
 
 data class City(val id: Long, val name: String)
 
-data class Chat(val id: Long, val title: String?, val carModelId: Long, val lang: String)
+// threadId — тема форум-группы, где выполнен /setup (туда бот пишет перекличку); null — General
+data class Chat(val id: Long, val title: String?, val carModelId: Long, val lang: String, val threadId: Int? = null)
 
 data class Owner(
     val id: Long,
