@@ -39,6 +39,19 @@ BOT_TOKEN=<token> BOT_USERNAME=<username_without_@> \
 
 The SQLite database file (`bot.db`) is created in the working directory by default. Migrations run automatically on startup.
 
+### Run with Docker
+
+```bash
+docker run -d --restart unless-stopped \
+  -e BOT_TOKEN=<token> -e BOT_USERNAME=<username_without_@> \
+  -e DB_DRIVER=postgres \
+  -e DB_URL=postgresql://<db_host>:5432/botdb \
+  -e DB_USERNAME=botuser -e DB_PASSWORD=secret \
+  <dockerhub_username>/car-survey-tg-bot:latest
+```
+
+On a fatal error (e.g. the database or Telegram is unreachable at startup) the bot exits with code 1, so keep a restart policy.
+
 ## Environment Variables
 
 | Variable      | Required | Default           | Description                              |

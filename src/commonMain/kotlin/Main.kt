@@ -7,6 +7,7 @@ import dev.shivathapaa.logger.core.LoggerConfig
 import dev.shivathapaa.logger.formatters.LogFormatters
 import dev.shivathapaa.logger.sink.ConsoleSink
 import kotlinx.coroutines.runBlocking
+import kotlin.system.exitProcess
 import telegram.LongPoller
 import telegram.TelegramClient
 import telegram.UpdateRouter
@@ -45,5 +46,7 @@ fun main() = runBlocking {
 
     } catch (e: Exception) {
         logger.error(throwable = e) { "<1e7b3d96> Fatal error: ${e.message}" }
+        // Ненулевой код, чтобы Docker/systemd перезапустили бота
+        exitProcess(1)
     }
 }
