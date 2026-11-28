@@ -2,6 +2,7 @@ package bot
 
 import bot.handlers.*
 import config.Config
+import dev.shivathapaa.logger.api.LoggerFactory
 import io.github.smyrgeorge.sqlx4k.Driver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -41,20 +42,28 @@ class BotContext(
 
     fun isSuperAdmin(userId: Long) = config.superadminIds.contains(userId)
 
-    // Кэш ответов getChatMember. Без блокировок: всё выполняется в одном потоке (runBlocking)
-    private data class AdminStatus(val isAdmin: Boolean, val checkedAt: TimeMark)
+    private val logger = LoggerFactory.get("BotContext")
 
-    private val adminCache = mutableMapOf<Pair<Long, Long>, AdminStatus>()
+    // Кэш списков админов по чатам. Без блокировок: всё выполняется в одном потоке (runBlocking)
+    private data class ChatAdmins(val ids: Set<Long>, val checkedAt: TimeMark)
+
+    private val adminCache = mutableMapOf<Long, ChatAdmins>()
 
     // Администратор (или создатель) группы, либо суперадмин бота
-    suspend fun isChatAdmin(chatId: Long, userId: Long): Boolean {
-        if (isSuperAdmin(userId)) return true
-        val key = chatId to userId
-        adminCache[key]?.takeIf { it.checkedAt.elapsedNow() < ADMIN_CACHE_TTL }?.let { return it.isAdmin }
+    suspend fun isChatAdmin(chatId: Long, userId: Long): Boolean =
+        isSuperAdmin(userId) || userId in chatAdminIds(chatId)
+
+    // Берём список админов, а не getChatMember: тот гарантированно отвечает о других пользователях,
+    // только если бот сам админ, а права администратора боту давать не обязательно
+    private suspend fun chatAdminIds(chatId: Long): Set<Long> {
+        adminCache[chatId]?.takeIf { it.checkedAt.elapsedNow() < ADMIN_CACHE_TTL }?.let { return it.ids }
         // Ошибку запроса не кэшируем — в следующий раз спросим снова
-        val isAdmin = runCatching { tg.getChatMember(chatId, userId).isAdmin }.getOrNull() ?: return false
-        adminCache[key] = AdminStatus(isAdmin, TimeSource.Monotonic.markNow())
-        return isAdmin
+        val admins = runCatching { tg.getChatAdministrators(chatId) }
+            .onFailure { logger.warn { "<4d81c6a2> Cannot get administrators of chat=$chatId: ${it.message}" } }
+            .getOrNull() ?: return emptySet()
+        val ids = admins.map { it.user.id }.toSet()
+        adminCache[chatId] = ChatAdmins(ids, TimeSource.Monotonic.markNow())
+        return ids
     }
 
     // true/false — Telegram подтвердил, состоит ли пользователь в группе; null — узнать не удалось

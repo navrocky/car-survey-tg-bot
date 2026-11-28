@@ -102,7 +102,7 @@ interface Strings {
     fun chatInfo(title: String, model: String, rollCallActive: Boolean): String
     val rollCallAlreadyActive: String
     val confirmRestartRollCall: String
-    val rollCallStarted: String
+    fun rollCallStarted(pinned: Boolean): String
     val noActiveRollCall: String
     val rollCallEndedPrivate: String
     val chatNotFound: String
@@ -254,7 +254,9 @@ object RuStrings : Strings {
         "<b>${title.escapeHtml()}</b> — ${model.escapeHtml()}${if (rollCallActive) " (перекличка активна)" else ""}"
     override val rollCallAlreadyActive = "⚠️ Перекличка уже активна!"
     override val confirmRestartRollCall = "Перекличка уже активна. Завершить и начать новую?"
-    override val rollCallStarted = "✅ Перекличка запущена! Сообщение закреплено в группе."
+    override fun rollCallStarted(pinned: Boolean) = "✅ Перекличка запущена! " +
+        if (pinned) "Сообщение закреплено в группе."
+        else "Закрепить сообщение не удалось — проверь, может ли бот закреплять сообщения."
     override val noActiveRollCall = "Нет активной переклички."
     override val rollCallEndedPrivate = "✅ Перекличка завершена."
     override val chatNotFound = "Чат не найден"
@@ -410,7 +412,9 @@ object EnStrings : Strings {
         "<b>${title.escapeHtml()}</b> — ${model.escapeHtml()}${if (rollCallActive) " (roll call active)" else ""}"
     override val rollCallAlreadyActive = "⚠️ Roll call already active!"
     override val confirmRestartRollCall = "Roll call already active. End and start a new one?"
-    override val rollCallStarted = "✅ Roll call started! Message pinned in the group."
+    override fun rollCallStarted(pinned: Boolean) = "✅ Roll call started! " +
+        if (pinned) "Message pinned in the group."
+        else "The message could not be pinned — check that the bot is allowed to pin messages."
     override val noActiveRollCall = "No active roll call."
     override val rollCallEndedPrivate = "✅ Roll call ended."
     override val chatNotFound = "Chat not found"

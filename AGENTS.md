@@ -90,6 +90,8 @@ error("<f4b7e209> Unknown DB_DRIVER '${config.dbDriver}'")
 | `6c1e9b48` | StatsHandler.kt | Cannot delete /stats command |
 | `b25d7e90` | StatsHandler.kt | Failed to delete stats prompt |
 | `2f7c4a1e` | StatsHandler.kt | Chat stats rejected |
+| `4d81c6a2` | BotContext.kt | Cannot get chat administrators |
+| `e63b0f95` | AdminHandler.kt | Cannot pin roll call |
 
 ## Архитектура
 
@@ -158,7 +160,7 @@ BotContext           → все хендлеры + репозитории + Stat
 
 - `StateManager` in-memory: при перезапуске бота незавершённые диалоги теряются. Пользователю нужно начать заново.
 - Один экземпляр бота (нет горизонтального масштабирования для state machine).
-- `getChatMember` для проверки прав admin делает HTTP-запрос при каждом вызове `/admin` — при большом количестве чатов может быть медленно.
+- Права admin проверяются по `getChatAdministrators` (не `getChatMember` — бот может не быть админом); списки кэшируются на 60 секунд, поэтому снятый админ теряет доступ не мгновенно.
 
 ## Структура файлов
 

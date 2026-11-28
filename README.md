@@ -94,9 +94,11 @@ Multiple superadmins: `SUPERADMIN_IDS=123456789,987654321`
 
 ### 2. Add the bot to a group
 
-Grant the bot the following permissions:
-- **Delete messages** *(optional)* — to delete the user's `/checkin` command after 30 seconds; the bot always deletes its own messages regardless of this permission
-- **Pin messages** — to pin the roll call announcement
+The bot does not need to be an administrator: it checks who the group admins are with `getChatAdministrators`. These permissions are optional:
+- **Delete messages** — to delete users' commands (`/setup`, `/checkin`, `/stats`); the bot always deletes its own messages regardless of this permission
+- **Pin messages** — to pin the roll call announcement; without it the roll call is posted but not pinned
+
+Without administrator rights Telegram does not guarantee `getChatMember` for other users. If it fails, a check-in still counts for the group, but group statistics in a private chat are shown only to admins and to members who checked in there.
 
 ### 3. Configure the chat
 

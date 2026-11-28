@@ -181,12 +181,14 @@ class AdminHandler(private val ctx: BotContext) {
                 ctx.tg.sendMessage(chatId = chatId, text = rollCallText)
             }
         ctx.rollCallRepo.setMessageId(rollCallId, rollCallMsg.messageId)
-        runCatching { ctx.tg.pinChatMessage(chatId, rollCallMsg.messageId) }
+        val pinned = runCatching { ctx.tg.pinChatMessage(chatId, rollCallMsg.messageId) }
+            .onFailure { logger.warn { "<e63b0f95> Cannot pin roll call msg=${rollCallMsg.messageId} chat=$chatId: ${it.message}" } }
+            .isSuccess
 
         ctx.tg.editMessageText(
             chatId = userId,
             messageId = cb.message!!.messageId,
-            text = s.rollCallStarted,
+            text = s.rollCallStarted(pinned),
             markup = Keyboards.adminChatMenu(chatId, s),
         )
     }

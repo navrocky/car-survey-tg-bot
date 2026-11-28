@@ -123,6 +123,12 @@ class TelegramClient(token: String) {
         }
     }
 
+    suspend fun getChatAdministrators(chatId: Long): List<TgChatMember> {
+        return post<List<TgChatMember>>("getChatAdministrators") {
+            put("chat_id", chatId)
+        }
+    }
+
     suspend fun getChatMember(chatId: Long, userId: Long): TgChatMember {
         return post<TgChatMember>("getChatMember") {
             put("chat_id", chatId)
