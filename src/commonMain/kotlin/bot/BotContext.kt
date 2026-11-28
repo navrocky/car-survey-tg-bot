@@ -36,6 +36,7 @@ class BotContext(
     val statsRepo      = StatsRepo(db)
     val rollCallRepo   = RollCallRepo(db)
     val state          = StateManager()
+    val commands       = CommandMenu(tg)
 
     val setup    = SetupHandler(this)
     val checkin  = CheckinHandler(this)

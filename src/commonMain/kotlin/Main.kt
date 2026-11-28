@@ -1,5 +1,4 @@
 import bot.BotContext
-import bot.registerGroupCommands
 import config.Config
 import db.createDatabase
 import dev.shivathapaa.logger.api.LogLevel
@@ -38,9 +37,8 @@ fun main() = runBlocking {
         val me = tg.getMe()
         logger.info { "<c5f8a034> Bot: @${me.username} (${me.firstName})" }
 
-        registerGroupCommands(tg)
-
         val ctx = BotContext(db, tg, config, botId = me.id, scope = this)
+        ctx.commands.registerDefaults(config.superadminIds)
         val router = UpdateRouter(ctx)
         val poller = LongPoller(tg, router::handle, config.pollTimeout)
 

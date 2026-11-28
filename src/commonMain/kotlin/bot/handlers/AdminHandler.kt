@@ -21,6 +21,7 @@ class AdminHandler(private val ctx: BotContext) {
         if (!ctx.isAnyChatAdmin(userId)) {
             logger.info { "<c9d27e04> Admin panel rejected: not admin user=$userId" }
             ctx.tg.sendMessage(chatId = userId, text = s.adminsOnly)
+            ctx.commands.hideAdminMenu(userId)
             return
         }
         ctx.tg.sendMessage(
@@ -28,6 +29,7 @@ class AdminHandler(private val ctx: BotContext) {
             text = s.adminPanel,
             markup = Keyboards.adminTopMenu(ctx.isSuperAdmin(userId), s),
         )
+        ctx.commands.showAdminMenu(userId)
     }
 
     suspend fun onAdminTop(cb: TgCallbackQuery) {

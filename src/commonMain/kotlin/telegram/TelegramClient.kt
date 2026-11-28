@@ -134,12 +134,30 @@ class TelegramClient(token: String) {
         }
     }
 
-    suspend fun setMyCommands(commands: List<BotCommand>, scopeType: String, languageCode: String? = null) {
+    // chatId нужен только для scopeType = "chat"
+    suspend fun setMyCommands(
+        commands: List<BotCommand>,
+        scopeType: String,
+        chatId: Long? = null,
+        languageCode: String? = null,
+    ) {
         post<Boolean>("setMyCommands") {
             put("commands", json.encodeToString(ListSerializer(BotCommand.serializer()), commands))
-            put("scope", buildJsonObject { put("type", scopeType) })
+            put("scope", commandScope(scopeType, chatId))
             if (languageCode != null) put("language_code", languageCode)
         }
+    }
+
+    suspend fun deleteMyCommands(scopeType: String, chatId: Long? = null, languageCode: String? = null) {
+        post<Boolean>("deleteMyCommands") {
+            put("scope", commandScope(scopeType, chatId))
+            if (languageCode != null) put("language_code", languageCode)
+        }
+    }
+
+    private fun commandScope(type: String, chatId: Long?) = buildJsonObject {
+        put("type", type)
+        if (chatId != null) put("chat_id", chatId)
     }
 
     suspend fun getChatAdministrators(chatId: Long): List<TgChatMember> {

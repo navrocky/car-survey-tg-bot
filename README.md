@@ -84,15 +84,18 @@ Multiple superadmins: `SUPERADMIN_IDS=123456789,987654321`
 ```
 /newbot → get BOT_TOKEN
 /setprivacy → Disable   (the bot must see all messages)
-/setcommands →
-  setup - Configure chat (for administrators)
-  checkin - Register your car
-  stats - Owner statistics
-  admin - Management (for administrators)
-  me - My profile
 ```
 
-On startup the bot registers the group commands (`/setup`, `/checkin`, `/stats`) itself with `setMyCommands` as [ephemeral](https://core.telegram.org/bots/api#ephemeral-messages-and-commands): the command and the bot's reply are visible only to the sender, so nothing has to be deleted and no administrator rights are needed. If a command arrives as a regular message (or an ephemeral reply fails), the bot answers publicly and cleans up as before. An administrator's `/stats` result and roll calls stay visible to everyone.
+There is no need for `/setcommands`: on startup the bot sets the command menus itself with `setMyCommands`, so that everyone sees only what they can use (rights are still checked on execution):
+
+| Where | Who | Menu |
+|-------|-----|------|
+| group | members | `/checkin`, `/stats` |
+| group | group administrators | `/setup`, `/checkin`, `/stats` |
+| private chat | everyone | `/me`, `/stats` |
+| private chat | superadmins; group administrators after `/setup` or `/admin` | `/me`, `/stats`, `/admin` |
+
+Group commands are [ephemeral](https://core.telegram.org/bots/api#ephemeral-messages-and-commands): the command and the bot's reply are visible only to the sender, so nothing has to be deleted and no administrator rights are needed. If a command arrives as a regular message (or an ephemeral reply fails), the bot answers publicly and cleans up as before. An administrator's `/stats` result and roll calls stay visible to everyone.
 
 ### 2. Add the bot to a group
 

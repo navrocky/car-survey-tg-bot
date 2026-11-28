@@ -73,6 +73,8 @@ interface Strings {
     val cmdSetup: String
     val cmdCheckin: String
     val cmdStats: String
+    val cmdMe: String
+    val cmdAdmin: String
 
     // ── ProfileHandler ───────────────────────────────────────────────────────
 
@@ -232,6 +234,8 @@ object RuStrings : Strings {
     override val cmdSetup = "Настроить чат (для администраторов)"
     override val cmdCheckin = "Зарегистрировать свой автомобиль"
     override val cmdStats = "Статистика владельцев"
+    override val cmdMe = "Мой профиль"
+    override val cmdAdmin = "Управление группами"
 
     override val noCarsRegistered = "У тебя нет зарегистрированных автомобилей.\nЗайди в чат авто-клуба и используй /checkin."
     override val myCarsHeader = "🚗 Твои автомобили:\n"
@@ -393,6 +397,8 @@ object EnStrings : Strings {
     override val cmdSetup = "Configure chat (for administrators)"
     override val cmdCheckin = "Register your car"
     override val cmdStats = "Owner statistics"
+    override val cmdMe = "My profile"
+    override val cmdAdmin = "Manage groups"
 
     override val noCarsRegistered = "You have no registered cars.\nJoin your car club chat and use /checkin."
     override val myCarsHeader = "🚗 Your cars:\n"

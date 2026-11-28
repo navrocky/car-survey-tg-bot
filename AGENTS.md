@@ -97,7 +97,8 @@ error("<f4b7e209> Unknown DB_DRIVER '${config.dbDriver}'")
 | `4d81c6a2` | BotContext.kt | Cannot get chat administrators |
 | `e63b0f95` | AdminHandler.kt | Cannot pin roll call |
 | `9a3e6c14` | BotContext.kt | Cannot send ephemeral reply |
-| `c47b2d89` | GroupCommands.kt | Cannot register group commands |
+| `c47b2d89` | CommandMenu.kt | Cannot register commands |
+| `e81f4a2c` | CommandMenu.kt | Cannot reset user commands |
 
 ## Архитектура
 

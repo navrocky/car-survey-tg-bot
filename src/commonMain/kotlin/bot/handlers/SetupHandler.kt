@@ -136,6 +136,7 @@ class SetupHandler(private val ctx: BotContext) {
             text = s.setupLinkedPrivate(model.name),
         )
         ctx.tg.sendMessage(chatId = targetChatId, text = s.setupLinkedGroup(model.name), threadId = threadId)
+        ctx.commands.showAdminMenu(userId)
     }
 
     // Callback: добавить новую модель
@@ -170,6 +171,7 @@ class SetupHandler(private val ctx: BotContext) {
 
         ctx.tg.sendMessage(chatId = userId, text = s.setupModelAdded(name))
         ctx.tg.sendMessage(chatId = targetChatId, text = s.setupLinkedGroup(name), threadId = threadId)
+        ctx.commands.showAdminMenu(userId)
     }
 
     // Бот добавлен в группу
