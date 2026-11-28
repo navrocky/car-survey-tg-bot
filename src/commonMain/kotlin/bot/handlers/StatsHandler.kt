@@ -48,7 +48,7 @@ class StatsHandler(private val ctx: BotContext) {
         // Скрытая команда остаётся скрытой и для администраторов.
         if (msg.ephemeralMessageId != null) {
             val s = ctx.stringsFor(user.languageCode ?: chat.lang)
-            val view = statsView(chat.carModelId, s, localChat = chat)
+            val view = statsView(chat.carModelId, s, localChat = chat, inGroup = true)
             ctx.replyEphemeral(msg, view.text, view.markup)
             return
         }
@@ -200,7 +200,7 @@ class StatsHandler(private val ctx: BotContext) {
         editMessageId: Int? = null,
         threadId: Int? = null,
     ) {
-        val view = statsView(carModelId, s, localChat, groups)
+        val view = statsView(carModelId, s, localChat, groups, inGroup = targetId == localChat?.id)
         logger.info { "<1a7d4b90> Showing stats model=$carModelId to chat=$targetId" }
 
         if (editMessageId != null) {
@@ -210,12 +210,14 @@ class StatsHandler(private val ctx: BotContext) {
         }
     }
 
-    // localChat задан — показываем статистику группы и общую; если они не отличаются, только группы
+    // localChat задан — показываем статистику группы и общую; если они не отличаются, только группы.
+    // inGroup — сообщение увидят в самой этой группе
     private suspend fun statsView(
         carModelId: Long,
         s: Strings,
         localChat: Chat? = null,
         groups: List<Pair<Long, String>> = emptyList(),
+        inGroup: Boolean = false,
     ): View {
         val modelName = ctx.carModelRepo.findById(carModelId)?.name ?: "?"
         val global = summary(carModelId, null, s)
@@ -239,6 +241,7 @@ class StatsHandler(private val ctx: BotContext) {
             localMore = local?.moreCities == true,
             globalMore = !onlyLocal && global.moreCities,
             groups = groups,
+            peopleChatId = localChat?.id?.takeIf { inGroup && local != null && local.total > 0 },
             s = s,
         )
         return View(text, markup)

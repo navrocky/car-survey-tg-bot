@@ -44,6 +44,9 @@ class BotContext(
     val admin    = AdminHandler(this)
     val profile  = ProfileHandler(this)
     val stats    = StatsHandler(this)
+    val who      = WhoHandler(this)
+    val city     = CityHandler(this)
+    val privateReply = PrivateReply(this)
 
     fun isSuperAdmin(userId: Long) = config.superadminIds.contains(userId)
 

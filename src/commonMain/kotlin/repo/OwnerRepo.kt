@@ -31,6 +31,32 @@ class OwnerRepo(private val db: Driver) {
             Mapper,
         ).getOrThrow().firstOrNull()
 
+    // Username запоминается при регистрации и мог перейти другому — берём самую свежую запись.
+    // Username в Telegram только латиницей, поэтому LOWER() в SQLite годится
+    suspend fun findByUsernameAndModel(username: String, carModelId: Long): Owner? =
+        db.fetchAll(
+            Statement.create(
+                """SELECT id, telegram_id, car_model_id, username, display_name, modification_id, city_id
+                   FROM owners WHERE LOWER(username) = LOWER(:username) AND car_model_id = :mid
+                   ORDER BY updated_at DESC"""
+            ).bind("username", username).bind("mid", carModelId),
+            Mapper,
+        ).getOrThrow().firstOrNull()
+
+    // Участники группы из одного города
+    suspend fun findByCity(carModelId: Long, cityId: Long, chatId: Long): List<Owner> =
+        db.fetchAll(
+            Statement.create(
+                """SELECT o.id AS id, o.telegram_id AS telegram_id, o.car_model_id AS car_model_id,
+                          o.username AS username, o.display_name AS display_name,
+                          o.modification_id AS modification_id, o.city_id AS city_id
+                   FROM owners o ${chatJoin(chatId)}
+                   WHERE o.car_model_id = :mid AND o.city_id = :city
+                   ORDER BY o.display_name, o.id"""
+            ).bind("mid", carModelId).bind("city", cityId).bindChat(chatId),
+            Mapper,
+        ).getOrThrow()
+
     suspend fun findAllByUser(telegramId: Long): List<Owner> =
         db.fetchAll(
             Statement.create(

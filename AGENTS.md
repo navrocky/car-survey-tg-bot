@@ -99,13 +99,18 @@ error("<f4b7e209> Unknown DB_DRIVER '${config.dbDriver}'")
 | `9a3e6c14` | BotContext.kt | Cannot send ephemeral reply |
 | `c47b2d89` | CommandMenu.kt | Cannot register commands |
 | `e81f4a2c` | CommandMenu.kt | Cannot reset user commands |
+| `2170ed41` | WhoHandler.kt | Who requested |
+| `457e27b3` | PrivateReply.kt | Cannot delete command |
+| `c2640a21` | PrivateReply.kt | Failed to delete command reply |
+| `5e2b2163` | CityHandler.kt | City requested |
+| `4b824341` | CityHandler.kt | City list rejected |
 
 ## Архитектура
 
 ```
 Main.kt              → Config → createDatabase() → TelegramClient → BotContext → LongPoller
 LongPoller           → UpdateRouter.handle(TgUpdate)
-UpdateRouter         → группа: Setup/Checkin/Stats | личка: команды + текст | callbacks
+UpdateRouter         → группа: Setup/Checkin/Who/City/Stats | личка: команды + текст | callbacks
 BotContext           → все хендлеры + репозитории + StateManager
 ```
 
@@ -194,9 +199,12 @@ src/commonMain/kotlin/
     ├── BotContext.kt         # DI-контейнер
     ├── StateManager.kt       # in-memory FSM
     ├── Keyboards.kt          # InlineKeyboard builders
+    ├── PrivateReply.kt       # ответ на команду группы, видимый только спросившему
     └── handlers/
         ├── SetupHandler.kt   # /setup (группа), setup_<chatId> (личка)
         ├── CheckinHandler.kt # /checkin (группа)
+        ├── WhoHandler.kt     # /who (группа)
+        ├── CityHandler.kt    # /city (группа), участники по городам из статистики
         ├── SurveyHandler.kt  # регистрация авто (личка)
         ├── AdminHandler.kt   # /admin, перекличка, комплектации (личка)
         ├── ProfileHandler.kt # /me, редактирование, удаление (личка)

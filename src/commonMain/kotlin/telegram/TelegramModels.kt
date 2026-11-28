@@ -35,6 +35,17 @@ data class TgMessage(
     // migrate_to_chat_id приходит в старую группу, migrate_from_chat_id — в новую супергруппу.
     @SerialName("migrate_to_chat_id") val migrateToChatId: Long? = null,
     @SerialName("migrate_from_chat_id") val migrateFromChatId: Long? = null,
+    @SerialName("reply_to_message") val replyToMessage: TgMessage? = null,
+    val entities: List<TgMessageEntity>? = null,
+)
+
+@Serializable
+data class TgMessageEntity(
+    val type: String,
+    val offset: Int,
+    val length: Int,
+    // Заполнено только для type == "text_mention" — упоминания пользователя без username
+    val user: TgUser? = null,
 )
 
 @Serializable

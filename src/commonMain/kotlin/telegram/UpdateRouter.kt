@@ -53,12 +53,15 @@ class UpdateRouter(private val ctx: BotContext) {
             "<7e2d5a31> Group command=/$cmd ephemeral=${msg.ephemeralMessageId != null} " +
                 "updateId=$updateId date=${msg.date} chat=${msg.chat.id} thread=${msg.topicId()} user=${msg.from?.id} name=${msg.from?.mention} " +
                 "lang=${msg.from?.languageCode} messageId=${msg.messageId} ephemeralId=${msg.ephemeralMessageId} " +
+                "replyTo=${msg.replyToMessage?.messageId} " +
                 "anonymousAdmin=${msg.isFromAnonymousAdmin()} text='${msg.text?.substringBefore(' ')}'"
         }
         when (cmd) {
             "setup"   -> ctx.setup.handleSetup(msg)
             "checkin" -> ctx.checkin.handleCheckin(msg)
             "stats"   -> ctx.stats.handleStats(msg)
+            "who"     -> ctx.who.handleWho(msg)
+            "city"    -> ctx.city.handleCity(msg)
         }
     }
 
@@ -190,6 +193,10 @@ class UpdateRouter(private val ctx: BotContext) {
             "admin_city"         -> ctx.admin.onCityActions(cb, long(1))
             "admin_city_rename"  -> ctx.admin.onCityRename(cb, long(1))
             "admin_city_del"     -> ctx.admin.onCityDel(cb, long(1))
+
+            // Участники по городам (права проверяет хендлер)
+            "people_cities"   -> ctx.city.onCities(cb, long(1), long(2).toInt())
+            "people"          -> ctx.city.onPeople(cb, long(1), long(2), long(3).toInt())
 
             // Stats
             "stats_model"     -> ctx.stats.onModelSelected(cb, long(1))

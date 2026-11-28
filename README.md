@@ -90,8 +90,8 @@ There is no need for `/setcommands`: on startup the bot sets the command menus i
 
 | Where | Who | Menu |
 |-------|-----|------|
-| group | members | `/checkin`, `/stats` |
-| group | group administrators | `/setup`, `/checkin`, `/stats` |
+| group | members | `/checkin`, `/who`, `/city`, `/stats` |
+| group | group administrators | `/setup`, `/checkin`, `/who`, `/city`, `/stats` |
 | private chat | everyone | `/me`, `/stats` |
 | private chat | superadmins; group administrators after `/setup` or `/admin` | `/me`, `/stats`, `/admin` |
 
@@ -100,7 +100,7 @@ Group commands are [ephemeral](https://core.telegram.org/bots/api#ephemeral-mess
 ### 2. Add the bot to a group
 
 The bot does not need to be an administrator: it checks who the group admins are with `getChatAdministrators`. These permissions are optional:
-- **Delete messages** — to delete users' commands (`/setup`, `/checkin`, `/stats`); the bot always deletes its own messages regardless of this permission
+- **Delete messages** — to delete users' commands (`/setup`, `/checkin`, `/who`, `/city`, `/stats`); the bot always deletes its own messages regardless of this permission
 - **Pin messages** — to pin the roll call announcement; without it the roll call is posted but not pinned
 
 Without administrator rights Telegram does not guarantee `getChatMember` for other users. If it fails, a check-in still counts for the group, but group statistics in a private chat are shown only to admins and to members who checked in there.
@@ -116,7 +116,9 @@ Only group administrators (or `SUPERADMIN_IDS`) can run `/setup`; the rights are
 
 **Statistics:** a group view shows the owners who checked in from this group and all owners of the car model (only the former when they are the same). One person can `/checkin` in several groups: they count in each of them, but only once overall.
 
-**Groups with topics (forum):** the bot replies to `/setup`, `/checkin` and `/stats` in the topic where the command was sent. Roll calls are posted to the topic where `/setup` was last run (run it in General to post roll calls there).
+**Members by city:** statistics shown in a group have a "City" button: choose a city to see which of the group's members are from there (name, username and trim). Only the person who tapped sees the list. `/city` does the same.
+
+**Groups with topics (forum):** the bot replies to `/setup`, `/checkin`, `/who`, `/city` and `/stats` in the topic where the command was sent. Roll calls are posted to the topic where `/setup` was last run (run it in General to post roll calls there).
 
 ## Bot Commands
 
@@ -126,6 +128,8 @@ Only group administrators (or `SUPERADMIN_IDS`) can run `/setup`; the rights are
 |------------|-------------|-------------------------------------------------------------|
 | `/setup`   | Admin       | Link chat to a car model (opens dialog in private chat)     |
 | `/checkin` | Everyone    | Register your car (redirects to private chat)               |
+| `/who`     | Everyone    | A member's car, trim and city, visible only to the sender: reply to their message or `/who @username`; without either — your own |
+| `/city`    | Everyone    | Members of this group from a city, visible only to the sender: `/city <name>`, or choose from buttons |
 | `/stats`   | Admin       | Posts statistics to the group; other members get it in private |
 
 ### In private chat with the bot

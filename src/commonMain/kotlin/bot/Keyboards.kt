@@ -165,13 +165,36 @@ object Keyboards {
         return InlineKeyboard(rows)
     }
 
-    // localChatId/localMore — кнопка городов группы; globalMore — всех городов; groups — (chatId, название)
+    fun peopleCities(chatId: Long, cities: List<CityWithCount>, page: Int, pages: Int): InlineKeyboard {
+        val buttons = cities.map { InlineButton("${it.name} (${it.count})", callbackData = "people:$chatId:${it.id}:0") }
+        val rows = buttons.chunked(2).toMutableList()
+        if (pages > 1) rows += pageRow(page, pages) { "people_cities:$chatId:$it" }
+        return InlineKeyboard(rows)
+    }
+
+    fun people(chatId: Long, cityId: Long, page: Int, pages: Int, s: Strings): InlineKeyboard {
+        val rows = mutableListOf<List<InlineButton>>()
+        if (pages > 1) rows += pageRow(page, pages) { "people:$chatId:$cityId:$it" }
+        rows += listOf(InlineButton(s.btnCities, callbackData = "people_cities:$chatId:0"))
+        return InlineKeyboard(rows)
+    }
+
+    // «⬅️ 2/3 ➡️»; callbackData — по номеру страницы (с нуля)
+    private fun pageRow(page: Int, pages: Int, callbackData: (Int) -> String): List<InlineButton> = listOfNotNull(
+        if (page > 0) InlineButton("⬅️", callbackData = callbackData(page - 1)) else null,
+        InlineButton("${page + 1}/$pages", callbackData = "noop:0"),
+        if (page < pages - 1) InlineButton("➡️", callbackData = callbackData(page + 1)) else null,
+    )
+
+    // localChatId/localMore — кнопка городов группы; globalMore — всех городов; groups — (chatId, название);
+    // peopleChatId — кнопка «участники по городам» (только под статистикой в самой группе)
     fun stats(
         carModelId: Long,
         localChatId: Long?,
         localMore: Boolean,
         globalMore: Boolean,
         groups: List<Pair<Long, String>>,
+        peopleChatId: Long?,
         s: Strings,
     ): InlineKeyboard? {
         val rows = mutableListOf<List<InlineButton>>()
@@ -179,6 +202,7 @@ object Keyboards {
             rows += listOf(InlineButton(s.btnAllGroupCities, callbackData = "stats_cities:$carModelId:$localChatId"))
         }
         if (globalMore) rows += listOf(InlineButton(s.btnAllCities, callbackData = "stats_cities:$carModelId:0"))
+        if (peopleChatId != null) rows += listOf(InlineButton(s.btnCity, callbackData = "people_cities:$peopleChatId:0"))
         rows += groups.map { (id, title) -> listOf(InlineButton(s.btnGroupStats(title), callbackData = "stats_chat:$id")) }
         return if (rows.isEmpty()) null else InlineKeyboard(rows)
     }

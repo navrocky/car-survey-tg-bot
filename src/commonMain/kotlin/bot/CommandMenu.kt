@@ -15,8 +15,8 @@ class CommandMenu(private val tg: TelegramClient) {
     suspend fun registerDefaults(superAdminIds: Collection<Long>) {
         // Команды в группах эфемерные: саму команду видят только отправитель и бот.
         // Список для админов групп Telegram показывает им вместо общего.
-        set("all_group_chats") { listOf(checkin(it), stats(it)) }
-        set("all_chat_administrators") { listOf(setup(it), checkin(it), stats(it)) }
+        set("all_group_chats") { listOf(checkin(it), who(it), city(it), stats(it)) }
+        set("all_chat_administrators") { listOf(setup(it), checkin(it), who(it), city(it), stats(it)) }
         set("all_private_chats") { privateCommands(it) }
         superAdminIds.forEach { showAdminMenu(it) }
     }
@@ -45,6 +45,8 @@ class CommandMenu(private val tg: TelegramClient) {
 
     private fun setup(s: Strings) = BotCommand("setup", s.cmdSetup, isEphemeral = true)
     private fun checkin(s: Strings) = BotCommand("checkin", s.cmdCheckin, isEphemeral = true)
+    private fun who(s: Strings) = BotCommand("who", s.cmdWho, isEphemeral = true)
+    private fun city(s: Strings) = BotCommand("city", s.cmdCity, isEphemeral = true)
     private fun stats(s: Strings) = BotCommand("stats", s.cmdStats, isEphemeral = true)
 
     private fun privateCommands(s: Strings) =

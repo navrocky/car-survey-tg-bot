@@ -143,6 +143,29 @@ interface Strings {
     fun langCurrent(lang: String): String
     fun langChanged(lang: String): String
 
+    // ── WhoHandler ───────────────────────────────────────────────────────────
+
+    val cmdWho: String
+    fun whoInfo(name: String, model: String, mod: String, city: String): String
+    fun whoNotRegistered(name: String, model: String): String
+    val whoUsage: String
+    val whoUnknownUser: String
+
+    // ── CityHandler ──────────────────────────────────────────────────────────
+
+    val cmdCity: String
+    val btnCity: String
+    val peopleChooseCity: String
+    fun peopleHeader(city: String, count: Int): String
+    val peopleNoData: String
+    fun peopleCityNotFound(city: String): String
+    val openBotAlert: String
+
+    // ── PrivateReply ─────────────────────────────────────────────────────────
+
+    fun openBotPrompt(mention: String, command: String): String
+    val btnOpenBot: String
+
     // ── StatsHandler ─────────────────────────────────────────────────────────
 
     val noCarsForStats: String
@@ -302,6 +325,28 @@ object RuStrings : Strings {
     override fun cityDeleted(checkins: Long) = "Удалено ✓ (чекины: $checkins)"
     override fun langCurrent(lang: String) = "🌐 Язык группы: ${langName(lang)}. Изменить?"
     override fun langChanged(lang: String) = "✅ Язык изменён: ${langName(lang)}"
+
+    override val cmdWho = "Машина и город участника"
+    override fun whoInfo(name: String, model: String, mod: String, city: String) =
+        "🚗 <b>${name.escapeHtml()}</b>\nМашина: <b>${model.escapeHtml()}</b>\n" +
+        "Комплектация: <b>${mod.escapeHtml()}</b>\nГород: <b>${city.escapeHtml()}</b>"
+    override fun whoNotRegistered(name: String, model: String) =
+        "У ${name.escapeHtml()} пока не зарегистрирован <b>${model.escapeHtml()}</b>. Регистрация — /checkin."
+    override val whoUsage = "Чтобы узнать о другом участнике, отправь /who ответом на его сообщение или напиши /who @username."
+    override val whoUnknownUser = "⚠️ Не могу определить, про кого вопрос: сообщение отправлено ботом или от имени чата."
+
+    override val cmdCity = "Участники по городам"
+    override val btnCity = "🏙 Город"
+    override val peopleChooseCity = "🏙 Выбери город:"
+    override fun peopleHeader(city: String, count: Int) = "🏙 <b>${city.escapeHtml()}</b> — участников: $count"
+    override val peopleNoData = "В этой группе пока нет зарегистрированных участников. Регистрация — /checkin."
+    override fun peopleCityNotFound(city: String) =
+        "В этой группе нет участников из города «${city.escapeHtml()}». Выбери город:"
+    override val openBotAlert = "Открой личку с ботом и нажми кнопку ещё раз."
+
+    override fun openBotPrompt(mention: String, command: String) =
+        "${mention.escapeHtml()}, не получилось ответить: открой личку с ботом и повтори /$command."
+    override val btnOpenBot = "💬 Открыть бота"
 
     override val noCarsForStats = "У тебя нет зарегистрированных авто."
     override val chooseModelForStats = "Выбери модель для статистики:"
@@ -465,6 +510,28 @@ object EnStrings : Strings {
     override fun cityDeleted(checkins: Long) = "Deleted ✓ (checkins: $checkins)"
     override fun langCurrent(lang: String) = "🌐 Group language: ${langName(lang)}. Change?"
     override fun langChanged(lang: String) = "✅ Language changed: ${langName(lang)}"
+
+    override val cmdWho = "A member's car and city"
+    override fun whoInfo(name: String, model: String, mod: String, city: String) =
+        "🚗 <b>${name.escapeHtml()}</b>\nCar: <b>${model.escapeHtml()}</b>\n" +
+        "Trim: <b>${mod.escapeHtml()}</b>\nCity: <b>${city.escapeHtml()}</b>"
+    override fun whoNotRegistered(name: String, model: String) =
+        "${name.escapeHtml()} has no <b>${model.escapeHtml()}</b> registered yet. Register with /checkin."
+    override val whoUsage = "To see another member, send /who as a reply to their message or type /who @username."
+    override val whoUnknownUser = "⚠️ Can't tell who you mean: that message was sent by a bot or on behalf of a chat."
+
+    override val cmdCity = "Members by city"
+    override val btnCity = "🏙 City"
+    override val peopleChooseCity = "🏙 Choose a city:"
+    override fun peopleHeader(city: String, count: Int) = "🏙 <b>${city.escapeHtml()}</b> — members: $count"
+    override val peopleNoData = "No members registered in this group yet. Register with /checkin."
+    override fun peopleCityNotFound(city: String) =
+        "No members of this group are from “${city.escapeHtml()}”. Choose a city:"
+    override val openBotAlert = "Open a private chat with the bot and tap the button again."
+
+    override fun openBotPrompt(mention: String, command: String) =
+        "${mention.escapeHtml()}, I couldn't reply: open a private chat with the bot and send /$command again."
+    override val btnOpenBot = "💬 Open the bot"
 
     override val noCarsForStats = "You have no registered cars."
     override val chooseModelForStats = "Choose model for statistics:"
