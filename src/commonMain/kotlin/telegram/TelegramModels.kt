@@ -28,6 +28,10 @@ data class TgMessage(
     @SerialName("is_topic_message") val isTopicMessage: Boolean = false,
     // Заполнено, если сообщение отправлено от имени чата (анонимный админ группы)
     @SerialName("sender_chat") val senderChat: TgChat? = null,
+    // Группа превращена в супергруппу (например, при включении тем) — у неё новый id.
+    // migrate_to_chat_id приходит в старую группу, migrate_from_chat_id — в новую супергруппу.
+    @SerialName("migrate_to_chat_id") val migrateToChatId: Long? = null,
+    @SerialName("migrate_from_chat_id") val migrateFromChatId: Long? = null,
 )
 
 @Serializable

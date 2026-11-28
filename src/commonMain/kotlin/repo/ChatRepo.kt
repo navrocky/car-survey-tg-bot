@@ -43,6 +43,27 @@ class ChatRepo(private val db: Driver) {
         ).getOrThrow()
     }
 
+    // Перенос настроек чата на новый id (группа → супергруппа). Идемпотентно: если старой записи
+    // нет — ничего не делает и возвращает false. Существующую запись нового чата не перетирает.
+    suspend fun migrate(oldId: Long, newId: Long): Boolean {
+        if (findById(oldId) == null) return false
+        db.transaction {
+            execute(
+                Statement.create(
+                    """INSERT INTO chats (id, title, car_model_id, lang, thread_id)
+                       SELECT :new, title, car_model_id, lang, thread_id FROM chats WHERE id = :old
+                       ON CONFLICT(id) DO NOTHING"""
+                ).bind("new", newId).bind("old", oldId)
+            ).getOrThrow()
+            execute(
+                Statement.create("UPDATE roll_calls SET chat_id = :new WHERE chat_id = :old")
+                    .bind("new", newId).bind("old", oldId)
+            ).getOrThrow()
+            execute(Statement.create("DELETE FROM chats WHERE id = :old").bind("old", oldId)).getOrThrow()
+        }
+        return true
+    }
+
     suspend fun updateLang(chatId: Long, lang: String) {
         db.execute(
             Statement.create("UPDATE chats SET lang = :lang WHERE id = :id")

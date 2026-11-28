@@ -11,9 +11,18 @@ class UpdateRouter(private val ctx: BotContext) {
         val msg = update.message
         val cb  = update.callbackQuery
         when {
+            msg?.migrateToChatId != null   -> migrateChat(oldId = msg.chat.id, newId = msg.migrateToChatId)
+            msg?.migrateFromChatId != null -> migrateChat(oldId = msg.migrateFromChatId, newId = msg.chat.id)
             cb  != null                    -> handleCallback(cb)
             msg != null && msg.isGroup()   -> handleGroupMessage(msg)
             msg != null && msg.isPrivate() -> handlePrivateMessage(msg)
+        }
+    }
+
+    // Telegram присылает оба служебных сообщения (в старую и в новую группу) — migrate идемпотентен
+    private suspend fun migrateChat(oldId: Long, newId: Long) {
+        if (ctx.chatRepo.migrate(oldId, newId)) {
+            logger.info { "<5e2a9c17> Chat migrated to supergroup old=$oldId new=$newId" }
         }
     }
 
