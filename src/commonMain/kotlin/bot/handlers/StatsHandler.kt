@@ -13,6 +13,7 @@ import telegram.InlineKeyboard
 import telegram.TgCallbackQuery
 import telegram.TgMessage
 import telegram.isFromAnonymousAdmin
+import telegram.isGroup
 import telegram.topicId
 import util.escapeHtml
 import kotlin.time.Duration.Companion.seconds
@@ -151,9 +152,14 @@ class StatsHandler(private val ctx: BotContext) {
             cities.forEachIndexed { i, it -> append("${i + 1}. ${it.city.escapeHtml()} — ${it.count}\n") }
         }
         // Нажали в группе — показываем там же, но только нажавшему; иначе (и при неудаче) — в личку
-        val groupId = cb.message?.chat?.takeIf { it.type == "group" || it.type == "supergroup" }?.id
-        val shownInGroup = groupId != null && runCatching {
-            ctx.tg.sendMessage(chatId = groupId, text = text, ephemeral = Ephemeral(callbackQueryId = cb.id))
+        val groupMessage = cb.message?.takeIf { it.isGroup() }
+        val shownInGroup = groupMessage != null && runCatching {
+            ctx.tg.sendMessage(
+                chatId = groupMessage.chat.id,
+                text = text,
+                threadId = groupMessage.topicId(), // без темы ответ уходит в General
+                ephemeral = Ephemeral(callbackQueryId = cb.id),
+            )
         }.isSuccess
         ctx.tg.answerCallbackQuery(cb.id)
         if (!shownInGroup) ctx.tg.sendMessage(chatId = cb.from.id, text = text)
