@@ -51,8 +51,10 @@ class StatsHandler(private val ctx: BotContext) {
             return
         }
 
+        // Telegram не всегда сообщает язык пользователя — тогда отвечаем на языке группы
+        val userStrings = ctx.stringsFor(user.languageCode ?: chat.lang)
         if (msg.ephemeralMessageId != null) {
-            val view = statsView(chat.carModelId, ctx.stringsFor(user.languageCode), localChat = chat)
+            val view = statsView(chat.carModelId, userStrings, localChat = chat)
             if (ctx.replyEphemeral(msg, view.text, view.markup)) return
         }
 
@@ -61,7 +63,7 @@ class StatsHandler(private val ctx: BotContext) {
                 .onFailure { logger.debug { "<6c1e9b48> Cannot delete /stats cmd msg=${msg.messageId} chat=${chat.id} (no permission)" } }
         }
         val sentToPrivate = runCatching {
-            showStats(user.id, chat.carModelId, ctx.stringsFor(user.languageCode), localChat = chat)
+            showStats(user.id, chat.carModelId, userStrings, localChat = chat)
         }.isSuccess
         if (sentToPrivate) return
 
@@ -137,9 +139,9 @@ class StatsHandler(private val ctx: BotContext) {
     }
 
     suspend fun onFullCities(cb: TgCallbackQuery, carModelId: Long, chatId: Long?) {
-        val s = ctx.stringsFor(cb.from.languageCode)
+        val chat = chatId?.let { ctx.chatRepo.findById(it) }
+        val s = ctx.stringsFor(cb.from.languageCode ?: chat?.lang)
         if (chatId != null) {
-            val chat = ctx.chatRepo.findById(chatId)
             if (chat == null || !ctx.canViewChatStats(chat, cb.from.id)) {
                 ctx.tg.answerCallbackQuery(cb.id, s.statsNoAccess, showAlert = true)
                 return
